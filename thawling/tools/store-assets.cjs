@@ -10,6 +10,8 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 function serve() { return new Promise((res) => { const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u.endsWith('/')) u += 'index.html'; const p = path.join(ROOT, u); fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); }); srv.listen(0, () => res(srv)); }); }
 let base = '';
 async function boot(b, w, h) { const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+  // a returning player (past the wordless first run), so wisps, pickups and goals are in play
+  await pg.addInitScript(() => localStorage.setItem('thawling.v1', JSON.stringify({ v: 1, warmth: 0, total: 0, up: { heat: 1, sun: 1, glow: 1, luck: 0 }, cur: 0, unlocked: 0, isl: { meadow: { thawed: [], done: false, runs: 1 } }, book: [], gold: [], chests: 0, runs: 2, look: 0, looks: [0], muted: false, hint: false, daily: { day: '', best: 0 } })));
   await pg.goto(`${base}/thawling/dist/web/`); await pg.waitForFunction(() => window.__app && window.__app.run, null, { timeout: 60000 }); await pg.waitForTimeout(600);
   await pg.evaluate(() => { const a = window.__app; a.manual = true; }); return { ctx, pg, errs }; }
 // ---- runs in the page: stage a scene ----
@@ -24,6 +26,7 @@ function scene([kind, land]) {
     window.__cov = land ? { dx: -1.5, dz: -2.5, dist: 17, pitch: 0.78 } : { dx: -1, dz: -4.5, dist: 23, pitch: 0.86 }; a.aim(r.x + 5, r.z + 5); }
   if (kind === 'early') { go(0, 1); a.autopilot = true; }
   if (kind === 'mid') { go(0, 28); a.autopilot = true; }
+  if (kind === 'nova') { go(0, 34); a.run.nova = 0.97; a.autopilot = true; }
   if (kind === 'big') { go(0, 75); const r = a.run, w = a.world; thawWhere((x, z) => Math.hypot(x - w.hearth.x, z - w.hearth.z) < w.R * 0.45); a.autopilot = true; }
   if (kind === 'spring') { go(0, 220); const w = a.world, h = w.objs[0], r = a.run; thawWhere((x, z) => Math.hypot(x - h.x, z - h.z) > w.R * 0.55 || Math.hypot(x - w.hearth.x, z - w.hearth.z) < w.R * 0.5); r.x = h.x + 5; r.z = h.z + 6; a.aim(h.x, h.z); }
   if (kind === 'pines') { go(1, 70); a.autopilot = true; }
@@ -43,7 +46,7 @@ async function shot(b, w, h, out, kind, opts = {}) { const { ctx, pg, errs } = a
   await pg.waitForTimeout(500); await pg.screenshot({ path: out }); if (errs.length) console.warn('page errors:', errs.slice(0, 3)); await ctx.close(); }
 async function video(b, w, h, coverPng) {
   const { ctx, pg, errs } = await boot(b, w, h); await pg.addStyleTag({ content: '#chill{display:none!important}' });
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'thaw-frames-')); const FRAMES = 17 * 30; const cuts = { 0: 'early', 150: 'big', 270: 'spring', 420: 'pines' };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'thaw-frames-')); const FRAMES = 17 * 30; const cuts = { 0: 'early', 135: 'nova', 270: 'spring', 420: 'pines' };
   for (let f = 0; f < FRAMES; f++) { if (cuts[f]) { await pg.evaluate(scene, [cuts[f], w >= h]); await steps(pg, cuts[f] === 'early' ? 2 : 20, false); }
     await steps(pg, 1); await pg.screenshot({ path: path.join(tmp, `f${String(f).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 90 }); }
   if (errs.length) console.warn('page errors:', errs.slice(0, 3));
@@ -60,7 +63,7 @@ async function video(b, w, h, coverPng) {
     await cov(1920, 1080, path.join(OUT, 'cover-landscape-1920x1080.png')); await cov(800, 1200, path.join(OUT, 'cover-portrait-800x1200.png')); await cov(800, 800, path.join(OUT, 'cover-square-800x800.png'));
     await shot(b, 1024, 1024, path.join(OUT, 'poki-thumbnail-1024x1024.png'), 'cover', { clean: true, frames: 30 }); console.log('  ✔ covers + thumbnail');
     if (A.includes('--covers-only')) { await b.close(); srv.close(); return; }
-    const shots = [['early', 'the first seconds', 75], ['mid', 'a run in full swing', 260], ['spring', 'Spring arriving', 0], ['pines', 'Pine Village', 240], ['city', 'the Frozen City', 240], ['mid', 'the results card', 200, true]];
+    const shots = [['early', 'the first seconds', 75], ['mid', 'a run with Frost Wisps and goals', 260], ['nova', 'a Supernova', 120], ['spring', 'Spring arriving', 0], ['pines', 'Pine Village', 240], ['mid', 'the results card with stars', 200, true]];
     for (let i = 0; i < shots.length; i++) { const [k, , fr, end] = shots[i]; let frames = fr; if (k === 'spring') frames = 150; await shot(b, 1920, 1080, path.join(OUT, `screenshot-${i + 1}.png`), k, { frames, end }); }
     console.log('  ✔ screenshots: ' + shots.map((x) => x[1]).join(', '));
   }

@@ -17,6 +17,23 @@ Everything you need is in this folder. You don't need to build anything.
 | Screenshots | `thawling/store/screenshot-1..6.png` | 1920×1080 |
 | Title, descriptions, controls, tags | `thawling/store/description.md` | Copy and paste |
 
+## ✅ CrazyGames submission checklist (checked against docs.crazygames.com/requirements)
+| Requirement | Thawling |
+|---|---|
+| 3 covers: landscape 1920×1080, portrait 800×1200, square 800×800, title only, no borders, icons or "Play" text | ✅ all three in `store/`, matching look |
+| Preview videos, landscape 1080p 16:9 and portrait 1080p 2:3, 15–20 s, ≤50 MB, silent, no cursor, no fast-forward, cover as first frame | ✅ both 18 s, about 15 MB, rendered at true speed |
+| Description and controls | ✅ `store/description.md` |
+| Initial download ≤50 MB (≤20 MB for the mobile homepage), ≤1500 files, relative paths | ✅ about 0.7 MB, 6 files |
+| Works in Chrome/Edge, mouse + keyboard + touch | ✅ |
+| Readable at DPR 1 at 821×462, 907×510, 800×450 and 1080×607 | ✅ checked |
+| Same behaviour at 144/165 Hz | ✅ `npm run sim -- --dt-check` |
+| English, PEGI 12, original names and art, no external links or app-store links, no custom fullscreen button | ✅ |
+| Restricted keys (no Escape, no Ctrl/Cmd+W), AZERTY friendly | ✅ |
+| Device type from the SDK, not from touch detection | ✅ |
+| iOS: audio resumed inside a user gesture | ✅ every tap, click and key |
+| Basic Launch: no ads, and no rewarded button without effect | ✅ |
+| Full Launch: `gameplayStart`/`gameplayStop`, Data module saves, mute only when an ad really starts, ≤1 midgame per 3 min, rewarded with a video icon and never during play | ✅ (rebuild with `VITE_CG_ADS=on`) |
+
 ## CrazyGames, step by step
 1. **developer.crazygames.com** → **Submit a game** → HTML5. Upload the contents of `thawling/dist/crazygames/`.
 2. Form answers:

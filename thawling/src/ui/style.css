@@ -35,7 +35,7 @@ svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.14em; }
 .badge.gold { background: linear-gradient(#ffe08a, #e8a22a); color: #5a3a0a; box-shadow: 0 2px 0 #a8700a, 0 0 10px rgba(255, 210, 90, .9); }
 #goals { position: absolute; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 40px); transform: translateX(-50%); display: flex; gap: 6px; }
 .goal { display: flex; align-items: center; gap: 4px; background: rgba(255, 250, 240, .9); border-radius: 999px; padding: 2px 10px 2px 4px; font-size: 15px; font-weight: 700; box-shadow: 0 3px 0 rgba(35, 50, 74, .15); }
-.goal svg, .goal img { width: 26px; height: 26px; font-size: 26px; } .goal.done { background: #d8f5d0; color: #2f8a3a; } .goal.pop { animation: goalIn .45s; } @keyframes goalIn { 0% { transform: scale(1.6); } 60% { transform: scale(.9); } }
+.goal svg, .goal img { width: 26px; height: 26px; font-size: 26px; } .goal.done { background: #d8f5d0; color: #2f8a3a; } .goal.gpop { animation: goalIn .45s; } @keyframes goalIn { 0% { transform: scale(1.6); } 60% { transform: scale(.9); } }
 #chill.frost { opacity: 1; background: radial-gradient(ellipse at center, rgba(200, 235, 255, 0) 35%, rgba(190, 230, 255, .85) 100%); transition: none; }
 .stars { display: flex; justify-content: center; gap: 6px; font-size: 34px; margin: 4px 0; } .stars .off { filter: grayscale(1) opacity(.3); }
 .chest { display: inline-flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 700; background: #fff3d0; border-radius: 999px; padding: 4px 14px; animation: popin .5s .3s backwards; } .chest svg { font-size: 34px; }

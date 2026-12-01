@@ -41,7 +41,7 @@ export class Hud {
   setGoals(goals: Goal[], thumb: (id: string) => string) { const el = document.getElementById('goals')!; if (!goals.length) { el.innerHTML = ''; el.dataset.h = ''; return; }
     const ic = (g: Goal) => g.kind === 'free' ? `<img src="${thumb(g.id!)}" alt="">` : g.kind === 'combo' ? IC.combo : g.kind === 'wisp' ? IC.wisp : g.kind === 'thaw' ? IC.thaw : g.kind === 'spark' ? IC.sun : IC.star;
     const html = goals.map((g) => `<div class="goal${g.done ? ' done' : ''}">${ic(g)}<b>${g.done ? '✓' : g.kind === 'thaw' ? g.prog + '/' + g.n + '%' : g.kind === 'combo' ? '×' + g.n : g.prog + '/' + g.n}</b></div>`).join('');
-    if (el.dataset.h !== html) { const was = el.querySelectorAll('.goal.done').length; el.innerHTML = html; el.dataset.h = html; if (el.querySelectorAll('.goal.done').length > was) el.querySelectorAll('.goal.done').forEach((g, i) => { if (i === el.querySelectorAll('.goal.done').length - 1) g.classList.add('pop'); }); } }
+    if (el.dataset.h !== html) { const was = el.querySelectorAll('.goal.done').length; el.innerHTML = html; el.dataset.h = html; if (el.querySelectorAll('.goal.done').length > was) el.querySelectorAll('.goal.done').forEach((g, i) => { if (i === el.querySelectorAll('.goal.done').length - 1) g.classList.add('gpop'); }); } }
   frost() { const c = this.chillEl; c.classList.remove('frost'); void c.offsetWidth; c.classList.add('frost'); setTimeout(() => c.classList.remove('frost'), 700); }
   tick(dt: number) { if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.comboEl.classList.remove('on'); } }
 }
