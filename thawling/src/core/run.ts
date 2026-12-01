@@ -14,7 +14,7 @@ export class Run {
   warmth = 0; meltWarm = 0; thawStart: number; found: Record<string, number> = {}; events: Ev[] = []; sparks: Spark[] = []; blizzards: Blizzard[] = [];
   combo = 0; comboT = 0; glow: number; luck: number; inBlizzard = false; melting = 0; private blockedT = new Map<number, number>(); private lvl = 0;
   constructor(public world: World, save: Save, seed = 1) {
-    this.x = world.hearth.x; this.z = world.hearth.z; this.heat = startHeat(save.up.heat) + world.friendHeat(); this.fuel = this.fuelMax = fuelTime(save.up.sun);
+    this.x = world.hearth.x; this.z = world.hearth.z - 2.2; /* just in front of the campfire */ this.heat = startHeat(save.up.heat) + world.friendHeat(); this.fuel = this.fuelMax = fuelTime(save.up.sun);
     this.glow = glowMult(save.up.glow); this.luck = luckMult(save.up.luck); this.thawStart = world.thawed(); this.lvl = Math.floor(this.heat);
     const r = rng(seed * 9973 + world.def.seed); const R = world.R;
     for (let k = 0, tries = 0; k < 12 && tries < 400; tries++) { const x = (r() * 2 - 1) * R, z = (r() * 2 - 1) * R; if (world.depthAt(x, z) < 0.5) continue; this.sparks.push({ x, z, y: world.heightAt(x, z), alive: true }); k++; }

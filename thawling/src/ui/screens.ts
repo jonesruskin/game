@@ -18,7 +18,7 @@ export function results(r: ResultsIn, c: Ctx, on: { play: () => void; book: () =
     <div class="found">${items.slice(0, 14).map(([id, n], i) => `<div class="it${r.newIds.includes(id) ? ' new' : ''}" style="animation-delay:${0.05 * i}s"><img src="${c.thumb(id)}" alt=""><b>${n}</b></div>`).join('') || `<div class="sub">${IC.snow}</div>`}</div>
     <div class="prog">${IC.snow}<div class="bar"><s style="width:${r.thawFrom * 100}%"></s><i style="width:${r.thawFrom * 100}%"></i><b>${Math.floor(r.thawTo * 100)}%</b></div>${IC.flower}</div>
     <div class="ups"></div>
-    <div class="row"><button class="btn ico" id="bk" aria-label="Book">${IC.book}</button><button class="btn go" id="go">${IC.play}</button><button class="btn ico" id="isles" aria-label="Islands">${IC.map}</button><button class="btn ico" id="lk" aria-label="Looks">${IC.look}</button></div>
+    <div class="row"><button class="btn ico" id="bk" aria-label="Critter book" title="Critter book">${IC.book}</button><button class="btn go" id="go" aria-label="Play" title="Play">${IC.play}</button><button class="btn ico" id="isles" aria-label="Islands" title="Islands">${IC.map}</button><button class="btn ico" id="lk" aria-label="Looks" title="Looks">${IC.look}</button></div>
     ${r.ad ? `<div class="row"><button class="btn ad" id="dbl">▶ ×2 ${IC.warmth}</button></div>` : ''}</div>`);
   // count the warmth up, slide the thaw bar from where it was to where it is now
   const gn = s.querySelector('#gainN')!; const t0 = performance.now(); const tick = () => { const k = Math.min(1, (performance.now() - t0) / 900); gn.textContent = '+' + fmt(Math.round(r.gain * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(tick); }; tick();
@@ -44,8 +44,8 @@ export function book(c: Ctx, back: () => void) {
   const s = open(`<div class="card"><button class="rbtn x" id="x">${IC.close}</button><h2>${IC.book} ${got} / ${ids.length}</h2><div class="grid">${ids.map((id) => { const on = c.save.book.includes(id); return `<div class="cell${on ? '' : ' off'}"><img src="${c.thumb(id)}" alt="">${on ? TYPE[id].name : '?'}</div>`; }).join('')}</div></div>`);
   s.querySelector('#x')!.addEventListener('click', () => { c.tap(); back(); });
 }
-export function islands(c: Ctx, thawOf: (i: number) => number, back: () => void, pick: (i: number) => void) {
-  const s = open(`<div class="card"><button class="rbtn x" id="x">${IC.close}</button><h2>${IC.map}</h2><div class="islands">${ISLANDS.map((d, i) => { const lock = i > c.save.unlocked; const done = c.save.isl[d.id]?.done;
+export function islands(c: Ctx, thawOf: (i: number) => number, back: () => void, pick: (i: number) => void, dailyBest = -1) {
+  const s = open(`<div class="card"><button class="rbtn x" id="x">${IC.close}</button><h2>${IC.map}</h2><div class="islands"><button class="isle daily" data-i="-1"><span style="font-size:64px">${IC.daily}</span>Frost Island<span class="pc">${dailyBest >= 0 ? IC.star + ' ' + dailyBest + '%' : IC.snow}</span></button>${ISLANDS.map((d, i) => { const lock = i > c.save.unlocked; const done = c.save.isl[d.id]?.done;
       return `<button class="isle${lock ? ' lock' : ''}${i === c.save.cur ? ' cur' : ''}${done ? ' done' : ''}" data-i="${i}">${lock ? `<span style="font-size:48px;opacity:.5">${IC.lock}</span>` : `<img src="${c.islandThumb(i)}" alt="">`}${lock ? '' : d.name}<span class="pc">${lock ? '' : done ? IC.flower + ' 100%' : Math.floor(thawOf(i) * 100) + '%'}</span></button>`; }).join('')}</div></div>`);
   s.querySelector('#x')!.addEventListener('click', () => { c.tap(); back(); });
   s.querySelectorAll('.isle').forEach((b) => b.addEventListener('click', () => { const i = Number((b as HTMLElement).dataset.i); if (i > c.save.unlocked) { c.deny(); return; } c.tap(); pick(i); }));

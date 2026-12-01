@@ -83,6 +83,7 @@ svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.14em; }
 .islands { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 12px; }
 .isle { border: 0; border-radius: 18px; padding: 10px 6px; font-family: inherit; color: var(--ink); background: #eaf4ff; box-shadow: 0 4px 0 #c8d8ea; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 700; }
 .isle img { width: 72px; height: 72px; } .isle.cur { outline: 3px solid #ffad2e; } .isle.lock { opacity: .55; cursor: default; } .isle .pc { font-size: 13px; opacity: .7; }
+.isle.daily { background: #dff1ff; box-shadow: 0 4px 0 #a8cdea; outline: 3px dashed #4ab0ff; }
 .isle.done { background: #e2f8dc; box-shadow: 0 4px 0 #b8e0b0; }
 .looks { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
 .lk { width: 64px; height: 64px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: 0 4px 0 rgba(0, 0, 0, .15); position: relative; }

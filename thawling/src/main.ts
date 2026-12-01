@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Platform } from '@platform';
 import './ui/style.css';
-import { ISLANDS } from './core/islands';
+import { ISLANDS, IslandDef, dailyDef } from './core/islands';
 import { World, N } from './core/world';
 import { Run, Ev } from './core/run';
 import { Save, load as loadSave, islandSave } from './core/progress';
@@ -35,13 +35,13 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 const fx = new Fx(); scene.add(fx.group); const player = new PlayerView(); scene.add(player.group);
 const audio = new Audio(); const hud = new Hud();
 let save: Save = loadSave(Platform.load(KEY)); let world!: World; let terrain: Terrain | null = null; let frozen: FrozenLayer | null = null; let views: View[] = [];
-let hearth: THREE.Group | null = null; let run: Run | null = null; let state: 'play' | 'ending' | 'spring' | 'menu' = 'menu'; let armed = false; let t = 0; let stateT = 0; let lastAd = 0; let timeScale = 1; let growT = 0; const nope = new Map<number, number>();
+let hearth: THREE.Group | null = null; let daily = false; const today = () => new Date().toISOString().slice(0, 10); let run: Run | null = null; let state: 'play' | 'ending' | 'spring' | 'menu' = 'menu'; let armed = false; let t = 0; let stateT = 0; let lastAd = 0; let timeScale = 1; let manual = false; let autopilot = false; let shotCam: { x: number; z: number; dist: number; pitch: number } | null = null; let growT = 0; const nope = new Map<number, number>();
 const persist = () => Platform.save(KEY, JSON.stringify(save));
 const tn = (id: string) => thumb(renderer, id, world ? world.def.pal.flowers : ISLANDS[0].pal.flowers);
 const ctx: Scr.Ctx = { save, thumb: tn, islandThumb: (i) => thumb(renderer, ISLANDS[i].heart, ISLANDS[i].pal.flowers), tap: () => audio.tap(), buySound: () => audio.buy(), deny: () => audio.deny(), persist };
 function loadIsland(i: number) {
   if (terrain) { scene.remove(terrain.group); terrain.dispose(); } if (frozen) { scene.remove(frozen.group); frozen.dispose(); }
-  save.cur = i; const def = ISLANDS[i]; world = new World(def); const is = islandSave(save, def.id);
+  daily = i < 0; const def: IslandDef = daily ? dailyDef(today(), save.unlocked) : ISLANDS[i]; if (!daily) save.cur = i; world = new World(def); const is = daily ? { thawed: [], done: false, runs: 0, mask: undefined, heart: 0 } : islandSave(save, def.id);
   if (is.done) { world.meltAll(); for (const o of world.objs) { o.thawed = true; o.thaw = 1; } }
   else { if (is.mask) world.decode(is.mask); for (const k of is.thawed) if (world.objs[k]) { world.objs[k].thawed = true; world.objs[k].thaw = 1; } world.objs[0].thaw = Math.min(0.99, is.heart || 0); }
   terrain = new Terrain(world); scene.add(terrain.group); if (hearth) scene.remove(hearth); hearth = buildModel('hearth', def.pal.flowers); hearth.position.set(world.hearth.x, world.heightAt(world.hearth.x, world.hearth.z), world.hearth.z); scene.add(hearth);
@@ -52,7 +52,7 @@ function loadIsland(i: number) {
 function startRun() {
   Scr.hide(); hud.show(true); hud.resetHeat(); run = new Run(world, save, save.runs + 1); armed = false; moved = 0; state = 'play'; stateT = 0;
   fx.setSparks(run.sparks); fx.setBlizzards(run.blizzards.length); hud.hint(save.runs < 3, lastTouch); hud.setWarmth(save.warmth, 0);
-  player.setLook(save.look);
+  player.setLook(save.look); const fh = Math.round(world.friendHeat()); if (fh > 0) setTimeout(() => { if (!run) return; const [sx, sy] = screen(run.x, world.heightAt(run.x, run.z) + 2.2, run.z); hud.pop(sx, sy, IC.heart + ' +' + fmt(fh) + ' ' + IC.flame, 'big'); }, 500);
 }
 // ---------------- input: pointer (mouse or touch) steers towards the point under it; keys by physical position
 let ptrX = innerWidth / 2, ptrY = innerHeight / 2, hasPtr = false, lastTouch = mobile, moved = 0; const keys = new Set<string>();
@@ -63,12 +63,18 @@ const MOVE: Record<string, [number, number]> = { KeyW: [0, -1], KeyS: [0, 1], Ke
 addEventListener('keydown', (e) => { if (MOVE[e.code]) { keys.add(e.code); e.preventDefault(); audio.unlock(); } if (e.code === 'Space' || e.code === 'Enter') { const go = document.getElementById('go'); if (go) { e.preventDefault(); (go as HTMLButtonElement).click(); } } });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2();
-function steer(): [number, number] | null { if (!run) return null;
+function steer(): [number, number] | null { if (!run) return null; if (autopilot) return pilot(run);
   if (keys.size) { let dx = 0, dz = 0; keys.forEach((k) => { dx += MOVE[k][0]; dz += MOVE[k][1]; }); const d = Math.hypot(dx, dz); if (d === 0) return null; return [run.x + dx / d * 6, run.z + dz / d * 6]; }
   if (!hasPtr) return null; ndc.set(ptrX / innerWidth * 2 - 1, -(ptrY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); const gy = world.heightAt(run.x, run.z) + 0.3; const d = ray.ray.direction, o = ray.ray.origin; if (d.y > -0.01) return null; const k = (gy - o.y) / d.y; return [o.x + d.x * k, o.z + d.z * k]; }
+// store capture: a simple pilot that chases the nearest thing it can thaw, else the nearest deep snow
+let pilotT: [number, number] | null = null, pilotAge = 0;
+function pilot(r: Run): [number, number] { pilotAge -= 1; if (pilotT && pilotAge > 0) return pilotT; pilotAge = 12; let best = 1e9; pilotT = null;
+  for (const o of world.objs) if (!o.thawed && (r.heat >= o.req || (o.i === 0 && r.heat >= o.req * 0.5))) { const d = Math.hypot(o.x - r.x, o.z - r.z); if (d < best && d < 16) { best = d; pilotT = [o.x, o.z]; } }
+  if (!pilotT) { best = 1e9; for (let k = 0; k < 300; k++) { const a = k * 2.399, d = 2 + k * 0.12, x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (world.depthAt(x, z) > 0.6 && d < best) { best = d; pilotT = [x, z]; break; } } }
+  return pilotT || [r.x, r.z - 5]; }
 // ---------------- the camera: follows the Thawling, pulls back as it grows
 const camPos = new THREE.Vector3(); let camDist = 16;
-function updateCam(dt: number, x: number, z: number, r: number, wide = 0) { const k = 1 - Math.exp(-dt * 4); camPos.x += (x - camPos.x) * k; camPos.z += (z - camPos.z) * k; const want = (16 + r * 4.6) * (cam.aspect < 1 ? 1.25 : 1) + wide; camDist += (want - camDist) * (1 - Math.exp(-dt * 1.5));
+function updateCam(dt: number, x: number, z: number, r: number, wide = 0) { if (shotCam) { camPos.set(shotCam.x, 0, shotCam.z); camDist = shotCam.dist; const y = world.heightAt(shotCam.x, shotCam.z); cam.position.set(shotCam.x, y + camDist * Math.sin(shotCam.pitch), shotCam.z + camDist * Math.cos(shotCam.pitch)); cam.lookAt(shotCam.x, y, shotCam.z); sun.position.set(camPos.x - 26, 30, camPos.z - 14); sun.target.position.set(camPos.x, 0, camPos.z); const sc = sun.shadow.camera; const ext = 14 + camDist * 0.9; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix(); return; } const k = 1 - Math.exp(-dt * 4); camPos.x += (x - camPos.x) * k; camPos.z += (z - camPos.z) * k; const want = (16 + r * 4.6) * (cam.aspect < 1 ? 1.25 : 1) + wide; camDist += (want - camDist) * (1 - Math.exp(-dt * 1.5));
   const pitch = 0.84, y = world.heightAt(camPos.x, camPos.z); cam.position.set(camPos.x, y + camDist * Math.sin(pitch), camPos.z + camDist * Math.cos(pitch)); cam.lookAt(camPos.x, y, camPos.z - 1);
   (scene.fog as THREE.Fog).near = camDist * 1.6; (scene.fog as THREE.Fog).far = camDist * 5 + 40;
   sun.position.set(camPos.x - 26, 30, camPos.z - 14); sun.target.position.set(camPos.x, 0, camPos.z); const sc = sun.shadow.camera; const ext = 14 + camDist * 0.9; if (sc.right !== ext) { sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 120; sc.updateProjectionMatrix(); } }
@@ -85,7 +91,8 @@ function onEvent(e: Ev) {
   else if (e.k === 'end') { state = 'ending'; stateT = 0; Platform.gameplayStop(); audio.end(); hud.hint(false, false); }
 }
 // ---------------- between runs
-function commit(r: Run) { const def = world.def; const is = islandSave(save, def.id); const gain = r.total(); save.warmth += gain; save.total += gain; save.runs++; is.runs++;
+function commit(r: Run) { const def = world.def; if (daily) { const gain = r.total(); save.warmth += gain; save.total += gain; save.runs++; const newIds = Object.keys(r.found).filter((id) => !save.book.includes(id)); save.book.push(...newIds); const pc = Math.round(world.thawed() * 100); if (save.daily.day !== today()) save.daily = { day: today(), best: 0 }; save.daily.best = Math.max(save.daily.best, pc); persist(); return { gain, newIds }; }
+  const is = islandSave(save, def.id); const gain = r.total(); save.warmth += gain; save.total += gain; save.runs++; is.runs++;
   is.thawed = world.objs.filter((o) => o.thawed).map((o) => o.i); is.heart = world.objs[0].thaw; const newIds = Object.keys(r.found).filter((id) => !save.book.includes(id)); save.book.push(...newIds);
   if (r.spring) { is.done = true; delete is.mask; save.unlocked = Math.max(save.unlocked, Math.min(ISLANDS.length - 1, save.cur + 1)); if (!save.book.includes(def.heart)) save.book.push(def.heart); } else is.mask = world.encode();
   persist(); return { gain, newIds }; }
@@ -95,9 +102,9 @@ function showResults(r: Run) { const thawFrom = r.thawStart; const { gain, newId
     double: async () => { const ok = await Platform.rewarded(() => audio.setMuted(true)); audio.setMuted(save.muted || Platform.muted()); if (ok) { save.warmth += gain; save.total += gain; persist(); } return ok; } }); }
 function showResultsAgain(r: Run, gain: number, newIds: string[], thawFrom: number) { Scr.results({ gain, found: r.found, newIds, thawFrom, thawTo: world.thawed(), island: world.def.name, ad: false, heat: r.heat }, ctx, {
   play: () => playAgain(), book: () => Scr.book(ctx, () => showResultsAgain(r, gain, newIds, thawFrom)), islands: () => openIslands(() => showResultsAgain(r, gain, newIds, thawFrom)), looks: () => Scr.looks(ctx, () => showResultsAgain(r, gain, newIds, thawFrom), (i) => { save.look = i; player.setLook(i); persist(); }), double: async () => false }); }
-function openIslands(back: () => void) { Scr.islands(ctx, (i) => { const is = save.isl[ISLANDS[i].id]; if (!is) return 0; if (is.done) return 1; if (i === save.cur) return world.thawed(); return is.mask ? quickThaw(is.mask) : 0; }, back, (i) => { if (i !== save.cur) loadIsland(i); persist(); startRun(); }); }
+function openIslands(back: () => void) { Scr.islands(ctx, (i) => { const is = save.isl[ISLANDS[i].id]; if (!is) return 0; if (is.done) return 1; if (i === save.cur && !daily) return world.thawed(); return is.mask ? quickThaw(is.mask) : 0; }, back, (i) => { if (i < 0 || daily || i !== save.cur) loadIsland(i); persist(); startRun(); }, save.daily.day === today() ? save.daily.best : -1); }
 function quickThaw(mask: string) { const w = new World(ISLANDS[save.cur]); w.decode(mask); return w.thawed(); }
-async function playAgain() { if (Platform.adsAvailable && save.runs >= 3 && performance.now() - lastAd > 180000) { lastAd = performance.now(); audio.setMuted(true); await Platform.midgame(); audio.setMuted(save.muted || Platform.muted()); } startRun(); }
+async function playAgain() { if (daily) loadIsland(-1); if (Platform.adsAvailable && save.runs >= 3 && performance.now() - lastAd > 180000) { lastAd = performance.now(); audio.setMuted(true); await Platform.midgame(); audio.setMuted(save.muted || Platform.muted()); } startRun(); }
 function showSpring(r: Run) { const { gain } = commit(r); const last = save.cur >= ISLANDS.length - 1; hud.setWarmth(save.warmth, 0);
   Scr.spring(ctx, save.cur, world.def.heart, gain, last, { next: () => { if (!last) loadIsland(save.cur + 1); persist(); startRun(); } }); }
 // ---------------- Spring: a wave of green rolls out from the heart and frees everything
@@ -107,12 +114,16 @@ function springWave(r: number) { const h = world.objs[0], m = world.mask; let ch
   for (const o of world.objs) if (!o.thawed && Math.hypot(o.x - h.x, o.z - h.z) < r) { o.thawed = true; o.thaw = 1; frozen!.free(views[o.i]); if (Math.random() < 0.5) fx.shatter(o.x, o.y, o.z, o.type.size * 0.6, views[o.i].h); run!.found[o.type.id] = (run!.found[o.type.id] || 0) + 1; } }
 // ---------------- the frame
 const sky = new THREE.Color(), tmp = new THREE.Color(); let last = performance.now();
-function frame(now: number) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000) * timeScale; last = now; if (document.hidden || !world) return; t += dt; stateT += dt; update(dt); renderer.render(scene, cam); }
+// adaptive resolution: if frames are slow for a couple of seconds, render fewer pixels (never below 1×)
+let slowT = 0, perfT = 0;
+function adapt(raw: number) { perfT += raw; if (raw > 1 / 42) slowT += raw; if (perfT < 2) return; const slow = slowT / perfT > 0.5; perfT = 0; slowT = 0; const pr = renderer.getPixelRatio();
+  if (slow && pr > 1) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); resize(); } }
+function frame(now: number) { requestAnimationFrame(frame); if (manual) { last = now; return; } const raw = (now - last) / 1000; const dt = Math.min(0.05, raw) * timeScale; last = now; if (!document.hidden && raw < 0.5) adapt(raw); if (document.hidden || !world) return; t += dt; stateT += dt; update(dt); renderer.render(scene, cam); }
 function update(dt: number) {
   const r = run; const thaw = world.thawed(); let px = world.hearth.x, pz = world.hearth.z, rad = 1, vx = 0, vz = 0;
   if (r) { px = r.x; pz = r.z; rad = r.radius(); vx = r.vx; vz = r.vz; }
   if (state === 'play' && r) {
-    if (!armed && (moved > 24 || keys.size)) { armed = true; hud.hint(false, false); Platform.gameplayStart(); }
+    if (!armed && (moved > 24 || keys.size || autopilot)) { armed = true; hud.hint(false, false); Platform.gameplayStart(); }
     if (armed) { const tg = steer(); r.step(dt, tg ? tg[0] : null, tg ? tg[1] : null); }
     for (const e of r.events) onEvent(e); r.events.length = 0;
     // snow spray at the rim, steam where it melts
@@ -122,7 +133,7 @@ function update(dt: number) {
     hud.chill(r.inBlizzard ? 'on' : armed && r.fuel < 5 ? 'low' : '');
     hud.setWarmth(save.warmth, r.total());
   } else if (state === 'ending' && r) { hud.chill(''); if (stateT > 1.1) { state = 'menu'; showResults(r); } }
-  else if (state === 'spring' && r) { const R = world.R * 1.7; springWave(Math.min(R, stateT * R / 2.4)); if (Math.random() < 0.5) fx.burst(world.objs[0].x + (Math.random() - 0.5) * 20, world.objs[0].y + 4, world.objs[0].z + (Math.random() - 0.5) * 20, world.def.pal.flowers, 6, 5); if (stateT > 3.4) { state = 'menu'; world.meltAll(); showSpring(r); } }
+  else if (state === 'spring' && r) { const R = world.R * 1.7; springWave(Math.min(R, stateT * R / 2.4)); if (Math.random() < 0.5) fx.burst(world.objs[0].x + (Math.random() - 0.5) * 20, world.objs[0].y + 4, world.objs[0].z + (Math.random() - 0.5) * 20, world.def.pal.flowers, 6, 5); if (stateT > 3.4) { state = 'menu'; world.meltAll(); if (daily) showResults(r); else showSpring(r); } }
   // the world
   const py = world.heightAt(px, pz); const snowY = py + world.depthAt(px, pz) * SNOW_H;
   updateCam(dt, px, pz, rad, state === 'spring' ? Math.min(30, stateT * 10) : state === 'menu' ? 2 : 0);
@@ -152,6 +163,8 @@ async function boot() {
   loadIsland(Math.min(save.cur, save.unlocked)); if (islandSave(save, world.def.id).done && save.cur < save.unlocked) loadIsland(save.unlocked);
   renderer.compile(scene, cam); Platform.loadingStop(); const ld = document.getElementById('load')!; ld.style.opacity = '0'; setTimeout(() => ld.remove(), 400);
   startRun(); requestAnimationFrame(frame);
-  (window as any).__app = { get run() { return run; }, get world() { return world; }, get save() { return save; }, get state() { return state; }, cam, renderer, startRun, loadIsland, persist, set timeScale(v: number) { timeScale = v; } };
+  (window as any).__app = { get run() { return run; }, get world() { return world; }, get save() { return save; }, get state() { return state; }, cam, renderer, startRun, loadIsland, persist, set timeScale(v: number) { timeScale = v; },
+    set manual(v: boolean) { manual = v; }, set autopilot(v: boolean) { autopilot = v; pilotT = null; }, aim(x: number, z: number) { autopilot = true; pilotT = [x, z]; pilotAge = 1e9; }, set shotCam(v: any) { shotCam = v; }, get frozen() { return frozen; }, get hud() { return hud; }, fx,
+    frameStep(dt: number, draw = true) { t += dt; stateT += dt; update(dt); if (draw) renderer.render(scene, cam); }, free(i: number) { const o = world.objs[i]; if (o.thawed) return; o.thawed = true; o.thaw = 1; frozen!.free(views[i]); } };
 }
 boot();

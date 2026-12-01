@@ -330,3 +330,9 @@ body.port .plan-act { flex-wrap: nowrap; } body.port .plan-act .big { flex: 2.4 
 body.port .glist { grid-template-columns: 1fr 1fr; } body.port .glist.dealer { grid-template-columns: 1fr 1fr; } body.port .bins { grid-template-columns: 1fr; }
 
 .goal { border: 1px solid rgba(214, 176, 106, 0.2); padding: 8px 10px; margin: 8px 0; font-size: 13px; color: var(--muted); } .goal b { color: var(--goldhi); font-weight: 500; } .goal i { font-style: normal; font-size: 12px; }
+
+#taphand { position: fixed; z-index: 8; width: 64px; height: 64px; margin: -8px 0 0 -18px; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+#taphand svg { width: 100%; height: 100%; }
+#taphand.crack { animation: tapme 1s ease-in-out infinite; } #taphand.polish { animation: rubme 1.2s ease-in-out infinite; }
+@keyframes tapme { 0%, 100% { transform: translateY(0) scale(1); } 45% { transform: translateY(-14px) scale(1.05); } 60% { transform: translateY(2px) scale(.95); } }
+@keyframes rubme { 0%, 100% { transform: translate(-40px, 0) rotate(-10deg); } 50% { transform: translate(40px, -6px) rotate(10deg); } }

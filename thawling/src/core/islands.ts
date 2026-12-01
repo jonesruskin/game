@@ -1,7 +1,7 @@
 // The islands. Each is plain data (seed, size, palette, what is frozen there), so adding one is adding an entry.
 export type Flora = 'meadow' | 'pine' | 'coast' | 'cherry' | 'desert' | 'alpine' | 'city' | 'volcanic';
 export interface Palette { grass: number; grass2: number; earth: number; sand: number; flowers: number[]; sky: number; water: number; rock: number }
-export interface IslandDef { id: string; name: string; seed: number; size: number; flora: Flora; pal: Palette; heart: string; objects: [string, number][]; trees: number; blizzards: number }
+export interface IslandDef { id: string; name: string; seed: number; size: number; flora: Flora; pal: Palette; heart: string; objects: [string, number][]; trees: number; blizzards: number; mult?: number }
 const P = (grass: number, grass2: number, earth: number, sand: number, flowers: number[], sky: number, water: number, rock: number): Palette => ({ grass, grass2, earth, sand, flowers, sky, water, rock });
 export const ISLANDS: IslandDef[] = [
   { id: 'meadow', name: 'Meadow Isle', seed: 11, size: 60, flora: 'meadow', heart: 'h_oak', trees: 26, blizzards: 0,
@@ -29,3 +29,11 @@ export const ISLANDS: IslandDef[] = [
     pal: P(0x5a8e4c, 0x83ad5c, 0x4a3a34, 0x8d7f74, [0xff5a2a, 0xffb14d, 0xffffff, 0xff3a6a], 0xb0c8ff, 0x2a7fb4, 0x3e3836),
     objects: [['lizard', 30], ['bird', 10], ['goat', 14], ['palm', 10], ['obsidian', 16], ['yak', 8], ['tent', 6], ['geyser', 8], ['house', 4], ['lighthouse', 2], ['tower', 3]] },
 ];
+
+/** The daily Frost Island: the same small island for everyone each day, built from the islands already reached. */
+export function dailyDef(day: string, unlocked: number): IslandDef {
+  let h = 2166136261; for (const ch of day) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); const seed = (h >>> 0) % 100000 + 1000;
+  const pool = ISLANDS.slice(0, Math.max(1, unlocked + 1)); const base = pool[seed % pool.length];
+  const objs = new Map<string, number>(); pool.forEach((d, k) => d.objects.forEach(([id, n], j) => { if ((seed + k * 7 + j * 3) % 3 !== 0) objs.set(id, Math.max(objs.get(id) || 0, Math.ceil(n * 0.7))); }));
+  return { ...base, id: 'daily', name: 'Frost Island', seed, size: 62, heart: base.heart, objects: [...objs.entries()].slice(0, 22), trees: 30, blizzards: 2, mult: 1 + unlocked * 0.45 };
+}

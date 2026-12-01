@@ -38,7 +38,7 @@ export class World {
     const ok = (x: number, z: number, size: number) => { if (landness(x, z) < 0.05 + size / R) return false;
       if (Math.hypot(x - this.hearth.x, z - this.hearth.z) < 2.2 + size) return false;
       for (const o of out) if (Math.hypot(o.x - x, o.z - z) < o.type.size + size + 0.5) return false; return true; };
-    const mult = this.mult = 1 + Math.max(0, ISLANDS.indexOf(def)) * 0.55; // later islands are colder: everything needs more heat
+    const mult = this.mult = def.mult ?? 1 + Math.max(0, ISLANDS.indexOf(def)) * 0.55; // later islands are colder: everything needs more heat
     const add = (t: ObjType, x: number, z: number) => out.push({ i: out.length, type: t, req: Math.max(1, Math.round(t.req * mult)), x, z, y: this.heightAt(x, z), rot: r() * Math.PI * 2, thawed: false, thaw: 0 });
     add(TYPE[def.heart], 0, -R * 0.08);
     // a few tiny things right in front of the hearth, so the first thaw happens in seconds

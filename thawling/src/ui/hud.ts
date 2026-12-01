@@ -13,7 +13,7 @@ export class Hud {
     const h = $('hud');
     h.innerHTML = `<div id="warm" class="chip">${IC.warmth}<span class="n">0</span><span class="gain"></span></div>
       <div id="topbar">${IC.snow}<div class="bar"><i></i><b>0%</b></div>${IC.flower}</div><div id="isl"></div>
-      <div id="hudbtns"><button class="rbtn" id="mute" aria-label="Sound">${IC.sound}</button></div>
+      <div id="hudbtns"><button class="rbtn" id="mute" aria-label="Sound" title="Sound">${IC.sound}</button></div>
       <div id="hint" class="hidden"><div class="trail"></div><span class="ic">${IC.mouse}</span></div><div id="combo"></div>`;
     this.warm = $('warm'); this.warmN = this.warm.querySelector('.n')!; this.warmG = this.warm.querySelector('.gain')!; this.bar = h.querySelector('.bar i')!; this.barT = h.querySelector('.bar b')!; this.isl = $('isl'); this.hintEl = $('hint'); this.comboEl = $('combo');
     this.muteBtn = $('mute') as HTMLButtonElement; this.muteBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.onMute && this.onMute(); });

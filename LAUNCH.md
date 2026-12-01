@@ -1,3 +1,11 @@
+# ☀️ Next submission: Thawling (CrazyGames) + Glint (CrazyGames)
+CrazyGames declined **Helioscend**: it did not meet their quality bar. The games passing review share one action, instant feedback, a number that goes up and nothing to read; Helioscend asks players to learn five currencies and a long story before the fun starts. Changing its genre after submission is discouraged by the same guidelines, so it stays as it is (a mobile or Steam option later) and we submit two games built for the bar:
+1. **Thawling** (`thawling/`, see [thawling/UPLOAD.md](thawling/UPLOAD.md)): steer a little sun, melt a snowed-in island, free what's frozen, grow, wake the island's heart. Category Casual.
+2. **Glint** (`glint/`, see [glint/UPLOAD.md](glint/UPLOAD.md)): the gem cutter, now with no ads during Basic Launch and no Escape binding. Category Simulation.
+Both builds show no ads in Basic Launch; rebuild with ads on once CrazyGames moves a game to Full Launch (each UPLOAD.md says how).
+
+---
+
 # 🚀 Launch & Money Plan
 
 ## 1. Submit to CrazyGames (first)

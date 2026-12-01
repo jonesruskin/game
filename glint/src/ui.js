@@ -47,7 +47,7 @@ export class UI {
   // ---------------- tutorial coach marks ----------------
   tutor(step) {
     const s = this.s; let el = $('#tutor'); if (!el) { el = document.createElement('div'); el.id = 'tutor'; document.body.appendChild(el); }
-    this.tutStep = step; if (s.tut !== 1 || !step) { el.className = ''; return; }
+    this.tutStep = step; this.hand(s.tut === 1 && (step === 'crack' || step === 'polish') ? step : null); if (s.tut !== 1 || !step) { el.className = ''; return; }
     const T = { crack: ['Your first stone', 'Something sparkles inside this river rock. Tap it to crack it open!'],
       plan: ['Plan the cut', 'The glowing outline is your future gem. Drag it around: bigger means more carats. Then press Start cutting.'],
       pav: ['Find the sweet spot', 'Turn the dial and watch the estimated value. Every stone has its own perfect angle. Then HOLD the grind button and let go when the ring hits the green zone.'],
@@ -60,6 +60,10 @@ export class UI {
     el.style.visibility = ''; el.className = 'on t-' + step; el.innerHTML = `<b>${t[0]}</b><p>${t[1]}</p>`;
     if (step === 'shop') setTimeout(() => { if (this.s.tut === 1) { this.s.tut = 2; el.className = ''; this.app.persist(); } }, 9000);
   }
+  // a pointing hand over the stone for the steps that are a tap or a rub, so nobody has to read to start
+  hand(kind) { let h = document.getElementById('taphand'); clearTimeout(this.handT); if (!kind) { if (h) h.remove(); return; } this.handT = setTimeout(() => this.hand(kind), 400); /* follows layout changes */ const L = this.app.bench && this.app.bench.L; if (!L) return;
+    if (!h) { h = document.createElement('div'); h.id = 'taphand'; h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10h.5V3a1.5 1.5 0 0 1 3 0v7h.5V4.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6.5 7-3 0-4.5-1.5-6-4L4 13a1.6 1.6 0 0 1 2.6-1.8z" fill="#f3e7cf" stroke="#2a1a0c" stroke-width="1.2"/></svg>'; document.body.appendChild(h); }
+    h.className = kind; h.style.left = L.gx + 'px'; h.style.top = (L.gy + L.gr * 0.25) + 'px'; }
   // ---------------- title ----------------
   title(first) {
     const m = $('#modal'); m.className = 'on m-title';

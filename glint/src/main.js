@@ -41,9 +41,11 @@ class App {
     const away = (Date.now() - (s.lastSeen || Date.now())) / 1000;
     $('#boot').classList.add('gone'); setTimeout(() => $('#boot') && $('#boot').remove(), 700);
     Platform.loadingStop();
-    if (!s.tut) this.ui.title(true); else { this.ui.title(false); if (away > 120) this.offlineReport(away); }
+    // straight into play: a first-time player lands on their first rock, a returning one on the bench (no title card)
+    addEventListener('pointerdown', () => { if (!this.started) this.start(); }, { capture: true });
+    const first = !s.tut; if (first) this.tutorialStart(); else if (away > 120) this.offlineReport(away);
     this.state = 'ready';
-    if (s.tut) this.dailyGift();
+    if (!first) this.dailyGift(); // not on the very first visit: nothing should cover the first rock
     requestAnimationFrame((t) => this.frame(t));
   }
   applySettings() { const st = this.save.settings; this.audio.setVolumes(st.sfx, st.music); const q = st.quality; const touch = matchMedia('(pointer: coarse)').matches; this.R.bounces = q === 'low' ? 5 : touch && q === 'auto' ? 7 : 8; this.R.streaks = q !== 'low'; if (q === 'low') this.R.setScale(0.6); else if (q === 'high') this.R.setScale(1); else if (touch && !this.scaled) { this.scaled = true; this.R.setScale(0.72); } }
