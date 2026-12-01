@@ -4,3 +4,5 @@ dist/*/
 .DS_Store
 !starward3d/dist/web/
 !starward3d/dist/crazygames/
+!thawling/dist/web/
+!thawling/dist/crazygames/

@@ -8,7 +8,7 @@ export const Platform = {
       if (cg) {
         await cg.init();
         if (cg.environment && cg.environment !== 'disabled') {
-          this.name = 'crazygames'; this.sdk = cg; this.adsAvailable = true;
+          this.name = 'crazygames'; this.sdk = cg; this.adsAvailable = !!window.CG_ADS; // Basic Launch: no ads until Full Launch (see tools/build.mjs)
           try { cg.game.addSettingsChangeListener && cg.game.addSettingsChangeListener((s) => this.onMuteChange && this.onMuteChange(!!(s && s.muteAudio))); } catch (e) {}
           this.purchasesAvailable = false; // CrazyGames IAP (Xsolla) is invite-only; Glint sells nothing for real money
         }

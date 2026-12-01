@@ -1,0 +1,23 @@
+{
+  "name": "thawling",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "node tools/build.mjs",
+    "build:crazygames": "node tools/build.mjs crazygames",
+    "build:web": "node tools/build.mjs web",
+    "sim": "tsx tools/sim.ts"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

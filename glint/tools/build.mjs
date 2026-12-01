@@ -2,6 +2,7 @@
 // Zero dependencies. Injects the right SDK <script> for each portal.
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// CrazyGames Basic Launch allows no ads: build with CG_ADS=on only once CrazyGames moves Glint to Full Launch
 const SDK = {
   crazygames: '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>',
   poki: '<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>',
@@ -30,7 +31,7 @@ const dist = path.join(root, 'dist'); fs.rmSync(dist, { recursive: true, force: 
 for (const [portal, tag] of Object.entries(SDK)) {
   const out = path.join(dist, portal); fs.mkdirSync(out, { recursive: true });
   for (const f of FILES) copy(path.join(root, f), path.join(out, f));
-  const idx = path.join(out, 'index.html'); fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<!--SDK-->', tag));
+  const idx = path.join(out, 'index.html'); fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<!--SDK-->', tag + (portal === 'crazygames' ? `<script>window.CG_ADS=${process.env.CG_ADS === 'on'}</script>` : '')));
   const zf = path.join(dist, `${GAME}-${portal}.zip`); zip(out, zf);
   console.log(`✔ ${portal.padEnd(11)} ${(fs.statSync(zf).size / 1024).toFixed(1)} KB  → ${path.relative(root, zf)}`);
 }

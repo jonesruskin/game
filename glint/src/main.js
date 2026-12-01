@@ -81,7 +81,7 @@ class App {
     el.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const [x, y] = pos(e); if (this.view === 'bench') this.bench.move(x, y); });
     const up = (e) => { if (e.pointerId !== id) return; id = null; if (this.view === 'bench') this.bench.up(); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', (e) => e.preventDefault());
-    addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Space' && this.view === 'bench' && !this.screen) { e.preventDefault(); this.start(); this.bench.grindStart(); } if (e.code === 'Escape') { if (this.ui.modalOpen()) this.ui.closeModal(); else this.closeScreen(); } });
+    addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Space' && this.view === 'bench' && !this.screen) { e.preventDefault(); this.start(); this.bench.grindStart(); } });
     addEventListener('keyup', (e) => { if (e.code === 'Space' && this.view === 'bench') this.bench.grindStop(); });
     addEventListener('pointerdown', () => this.start(), { capture: true, once: false });
   }
