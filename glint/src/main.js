@@ -43,6 +43,8 @@ class App {
     Platform.loadingStop();
     // straight into play: a first-time player lands on their first rock, a returning one on the bench (no title card)
     addEventListener('pointerdown', () => { if (!this.started) this.start(); }, { capture: true });
+    // iOS can suspend audio at any time and only lets it resume inside a user gesture: try on every one
+    for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => { if (this.started && !Platform.adPlaying) this.audio.resume(); }, { capture: true });
     const first = !s.tut; if (first) this.tutorialStart(); else if (away > 120) this.offlineReport(away);
     this.state = 'ready';
     if (!first) this.dailyGift(); // not on the very first visit: nothing should cover the first rock
@@ -245,7 +247,7 @@ class App {
     this.persist();
   }
   // rewarded ad helpers
-  async rewarded(fn) { if (!Platform.adsAvailable) { fn(); return; } this.audio.suspend(); const ok = await Platform.rewarded(); this.audio.resume(); if (ok) fn(); else this.ui.toast('Ad unavailable right now', 'info'); }
-  async midgame() { if (!Platform.adsAvailable) return; const now = Date.now(); if (this.save.stats.cut < 3 || now - (this.lastAd || 0) < 180000) return; this.lastAd = now; this.audio.suspend(); Platform.gameplayStop(); await Platform.midgame(); Platform.gameplayStart(); this.audio.resume(); }
+  async rewarded(fn) { if (!Platform.adsAvailable) { fn(); return; } const ok = await Platform.rewarded(() => this.audio.suspend()); /* mute only once the ad really starts */ this.audio.resume(); if (ok) fn(); else this.ui.toast('Ad unavailable right now', 'info'); }
+  async midgame() { if (!Platform.adsAvailable) return; const now = Date.now(); if (this.save.stats.cut < 3 || now - (this.lastAd || 0) < 180000) return; this.lastAd = now; Platform.gameplayStop(); await Platform.midgame(() => this.audio.suspend()); Platform.gameplayStart(); this.audio.resume(); }
 }
 const app = new App(); app.boot();

@@ -22,7 +22,8 @@ const KEY = 'thawling.v1';
 // ---------------- renderer, scene, lights
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-const mobile = matchMedia('(pointer: coarse)').matches;
+// first guess from the media query; replaced by the portal's own device info once the SDK is up (see boot)
+let mobile = matchMedia('(pointer: coarse)').matches;
 renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(); const WINTER = new THREE.Color(0xb8c8da); scene.background = WINTER.clone(); scene.fog = new THREE.Fog(WINTER.clone(), 40, 120);
@@ -58,7 +59,8 @@ function startRun() {
 let ptrX = innerWidth / 2, ptrY = innerHeight / 2, hasPtr = false, lastTouch = mobile, moved = 0; const keys = new Set<string>();
 canvas.addEventListener('pointermove', (e) => { moved += hasPtr ? Math.hypot(e.clientX - ptrX, e.clientY - ptrY) : 30; ptrX = e.clientX; ptrY = e.clientY; hasPtr = true; lastTouch = e.pointerType === 'touch'; });
 canvas.addEventListener('pointerdown', (e) => { ptrX = e.clientX; ptrY = e.clientY; hasPtr = true; lastTouch = e.pointerType === 'touch'; audio.unlock(); moved += 100; });
-addEventListener('pointerdown', () => audio.unlock(), { once: true });
+// iOS can suspend audio at any time; it may only be resumed inside a user gesture, so try on every one
+for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, () => audio.unlock(), { capture: true });
 const MOVE: Record<string, [number, number]> = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 addEventListener('keydown', (e) => { if (MOVE[e.code]) { keys.add(e.code); e.preventDefault(); audio.unlock(); } if (e.code === 'Space' || e.code === 'Enter') { const go = document.getElementById('go'); if (go) { e.preventDefault(); (go as HTMLButtonElement).click(); } } });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
@@ -104,7 +106,7 @@ function showResultsAgain(r: Run, gain: number, newIds: string[], thawFrom: numb
   play: () => playAgain(), book: () => Scr.book(ctx, () => showResultsAgain(r, gain, newIds, thawFrom)), islands: () => openIslands(() => showResultsAgain(r, gain, newIds, thawFrom)), looks: () => Scr.looks(ctx, () => showResultsAgain(r, gain, newIds, thawFrom), (i) => { save.look = i; player.setLook(i); persist(); }), double: async () => false }); }
 function openIslands(back: () => void) { Scr.islands(ctx, (i) => { const is = save.isl[ISLANDS[i].id]; if (!is) return 0; if (is.done) return 1; if (i === save.cur && !daily) return world.thawed(); return is.mask ? quickThaw(is.mask) : 0; }, back, (i) => { if (i < 0 || daily || i !== save.cur) loadIsland(i); persist(); startRun(); }, save.daily.day === today() ? save.daily.best : -1); }
 function quickThaw(mask: string) { const w = new World(ISLANDS[save.cur]); w.decode(mask); return w.thawed(); }
-async function playAgain() { if (daily) loadIsland(-1); if (Platform.adsAvailable && save.runs >= 3 && performance.now() - lastAd > 180000) { lastAd = performance.now(); audio.setMuted(true); await Platform.midgame(); audio.setMuted(save.muted || Platform.muted()); } startRun(); }
+async function playAgain() { if (daily) loadIsland(-1); if (Platform.adsAvailable && save.runs >= 3 && performance.now() - lastAd > 180000) { lastAd = performance.now(); await Platform.midgame(() => audio.setMuted(true)); /* mute only once the ad really starts */ audio.setMuted(save.muted || Platform.muted()); } startRun(); }
 function showSpring(r: Run) { const { gain } = commit(r); const last = save.cur >= ISLANDS.length - 1; hud.setWarmth(save.warmth, 0);
   Scr.spring(ctx, save.cur, world.def.heart, gain, last, { next: () => { if (!last) loadIsland(save.cur + 1); persist(); startRun(); } }); }
 // ---------------- Spring: a wave of green rolls out from the heart and frees everything
@@ -157,6 +159,7 @@ function edge(sx: number, sy: number, ok: boolean) { const cx = innerWidth / 2, 
 // ---------------- boot
 async function boot() {
   Platform.loadingStart(); await Platform.init(); const cloud = Platform.load(KEY); if (cloud) { save = loadSave(cloud); ctx.save = save; }
+  const dev = Platform.device ? Platform.device() : null; if (dev) { mobile = dev !== 'desktop'; lastTouch = mobile; renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2)); }
   audio.setMuted(save.muted || Platform.muted()); hud.setMuted(save.muted); Platform.onMute = (m) => audio.setMuted(m || save.muted);
   hud.onMute = () => { save.muted = !save.muted; audio.unlock(); audio.setMuted(save.muted || Platform.muted()); hud.setMuted(save.muted); persist(); };
   resize(); addEventListener('resize', resize);

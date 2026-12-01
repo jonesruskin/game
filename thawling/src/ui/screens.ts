@@ -19,7 +19,7 @@ export function results(r: ResultsIn, c: Ctx, on: { play: () => void; book: () =
     <div class="prog">${IC.snow}<div class="bar"><s style="width:${r.thawFrom * 100}%"></s><i style="width:${r.thawFrom * 100}%"></i><b>${Math.floor(r.thawTo * 100)}%</b></div>${IC.flower}</div>
     <div class="ups"></div>
     <div class="row"><button class="btn ico" id="bk" aria-label="Critter book" title="Critter book">${IC.book}</button><button class="btn go" id="go" aria-label="Play" title="Play">${IC.play}</button><button class="btn ico" id="isles" aria-label="Islands" title="Islands">${IC.map}</button><button class="btn ico" id="lk" aria-label="Looks" title="Looks">${IC.look}</button></div>
-    ${r.ad ? `<div class="row"><button class="btn ad" id="dbl">▶ ×2 ${IC.warmth}</button></div>` : ''}</div>`);
+    ${r.ad ? `<div class="row"><button class="btn ad" id="dbl" aria-label="Watch an ad for double warmth">${IC.video} ×2 ${IC.warmth}</button></div>` : ''}</div>`);
   // count the warmth up, slide the thaw bar from where it was to where it is now
   const gn = s.querySelector('#gainN')!; const t0 = performance.now(); const tick = () => { const k = Math.min(1, (performance.now() - t0) / 900); gn.textContent = '+' + fmt(Math.round(r.gain * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(tick); }; tick();
   requestAnimationFrame(() => requestAnimationFrame(() => { const i = s.querySelector('.prog .bar i') as HTMLElement; if (i) { i.style.transition = 'width 1.1s ease-out'; i.style.width = r.thawTo * 100 + '%'; } }));

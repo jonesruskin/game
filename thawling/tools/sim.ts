@@ -4,6 +4,13 @@ import { ISLANDS } from '../src/core/islands';
 import { World, N } from '../src/core/world';
 import { Run } from '../src/core/run';
 import { fresh, UPGRADES, upCost, islandSave } from '../src/core/progress';
+if (process.argv.includes('--dt-check')) { // CrazyGames: physics must behave the same at any refresh rate (they test 144/165 Hz)
+  const out: string[] = []; const res: number[] = [];
+  for (const hz of [30, 60, 144, 165]) { const w = new World(ISLANDS[0]); const r = new Run(w, fresh(), 7); const dt = 1 / hz; let t = 0;
+    while (t < 20) { const a = t * 0.6; r.step(dt, w.hearth.x + Math.cos(a) * 14, w.hearth.z - 12 + Math.sin(a) * 10); r.events.length = 0; t += dt; }
+    res.push(w.thawed()); out.push(`${hz} Hz: thaw ${(w.thawed() * 100).toFixed(2)}% heat ${r.heat.toFixed(1)} pos ${r.x.toFixed(2)},${r.z.toFixed(2)}`); }
+  console.log(out.join('\n')); const spread = (Math.max(...res) - Math.min(...res)) / Math.max(...res); console.log(spread < 0.03 ? `OK: spread ${(spread * 100).toFixed(1)}%` : `FAIL: spread ${(spread * 100).toFixed(1)}%`); process.exit(spread < 0.03 ? 0 : 1);
+}
 const skill = Number(process.argv[2] || 0.8);
 const s = fresh(); let total = 0; const dt = 1 / 30; let seed = 1;
 for (let ii = 0; ii < ISLANDS.length; ii++) {
