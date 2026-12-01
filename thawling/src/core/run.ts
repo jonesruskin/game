@@ -12,10 +12,10 @@ export interface Blizzard { x: number; z: number; r: number; dx: number; dz: num
 export class Run {
   x: number; z: number; vx = 0; vz = 0; heat: number; fuel: number; fuelMax: number; t = 0; ended = false; spring = false;
   warmth = 0; meltWarm = 0; thawStart: number; found: Record<string, number> = {}; events: Ev[] = []; sparks: Spark[] = []; blizzards: Blizzard[] = [];
-  combo = 0; comboT = 0; glow: number; luck: number; inBlizzard = false; melting = 0; private blockedT = new Map<number, number>(); private lvl = 0;
+  combo = 0; comboT = 0; private heartWas: boolean; glow: number; luck: number; inBlizzard = false; melting = 0; private blockedT = new Map<number, number>(); private lvl = 0;
   constructor(public world: World, save: Save, seed = 1) {
     this.x = world.hearth.x; this.z = world.hearth.z - 2.2; /* just in front of the campfire */ this.heat = startHeat(save.up.heat) + world.friendHeat(); this.fuel = this.fuelMax = fuelTime(save.up.sun);
-    this.glow = glowMult(save.up.glow); this.luck = luckMult(save.up.luck); this.thawStart = world.thawed(); this.lvl = Math.floor(this.heat);
+    this.glow = glowMult(save.up.glow); this.luck = luckMult(save.up.luck); this.thawStart = world.thawed(); this.heartWas = world.objs[0].thawed; this.lvl = Math.floor(this.heat);
     const r = rng(seed * 9973 + world.def.seed); const R = world.R;
     for (let k = 0, tries = 0; k < 12 && tries < 400; tries++) { const x = (r() * 2 - 1) * R, z = (r() * 2 - 1) * R; if (world.depthAt(x, z) < 0.5) continue; this.sparks.push({ x, z, y: world.heightAt(x, z), alive: true }); k++; }
     for (let k = 0; k < world.def.blizzards; k++) { const a = r() * Math.PI * 2, d = R * (0.35 + r() * 0.5); this.blizzards.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, r: 5 + r() * 4, dx: Math.cos(a + 1.7) * 1.2, dz: Math.sin(a + 1.7) * 1.2 }); }
@@ -49,7 +49,7 @@ export class Run {
     this.inBlizzard = false; for (const b of this.blizzards) { b.x += b.dx * dt; b.z += b.dz * dt; const bd = Math.hypot(b.x, b.z); if (bd > w.R * 0.9) { b.dx = -b.x / bd * 1.2 + b.dz * 0.3; b.dz = -b.z / bd * 1.2 - b.dx * 0.3; }
       if (Math.hypot(b.x - this.x, b.z - this.z) < b.r) this.inBlizzard = true; }
     this.fuel -= dt * (this.inBlizzard ? 2.5 : 1);
-    if (w.objs[0].thawed) { this.spring = true; this.ended = true; this.events.push({ k: 'spring' }); return; }
+    if (!this.heartWas && w.objs[0].thawed) { /* Spring comes once, when the heart wakes (a finished island stays free to roam) */ this.spring = true; this.ended = true; this.events.push({ k: 'spring' }); return; }
     if (this.fuel <= 0) { this.fuel = 0; this.ended = true; this.events.push({ k: 'end' }); }
   }
   /** warmth from this run, everything included */
