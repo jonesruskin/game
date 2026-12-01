@@ -20,6 +20,7 @@ export const CATALOG: ObjType[] = [
   T('goat', 'Goat', 12, 0.9, 'critter'), T('yak', 'Yak', 44, 1.7, 'critter'), T('bell', 'Temple Bell', 90, 2.2, 'thing'), T('stupa', 'Stupa', 170, 3.2, 'home'),
   T('lamp', 'Street Lamp', 10, 0.6, 'thing'), T('taxi', 'Taxi', 42, 1.9, 'thing'), T('fountain', 'Fountain', 80, 2.6, 'thing'), T('tram', 'Tram', 130, 3.4, 'thing'), T('tower', 'Apartment Block', 190, 3.6, 'home'),
   T('lizard', 'Fire Lizard', 9, 0.6, 'critter'), T('obsidian', 'Obsidian Spire', 55, 1.6, 'thing'), T('geyser', 'Hot Spring', 110, 2.6, 'thing'),
+  T('iceberg', 'Iceberg', 90, 2.4, 'thing'),
   // hearts: one giant at the centre of each island
   T('h_oak', 'The Great Oak', 150, 4.6, 'heart'), T('h_elk', 'The Elk King', 230, 4.6, 'heart'), T('h_whale', 'The Snow Whale', 330, 5.4, 'heart'),
   T('h_koi', 'The Dragon Koi', 450, 5.4, 'heart'), T('h_sphinx', 'The Sand Cat', 600, 5.6, 'heart'), T('h_mammoth', 'The Mammoth', 780, 5.8, 'heart'),

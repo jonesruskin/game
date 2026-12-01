@@ -12,6 +12,7 @@ import { Terrain, SNOW_H } from './render/terrain';
 import { FrozenLayer, View } from './render/frozen';
 import { PlayerView } from './render/player';
 import { Fx } from './render/fx';
+import { Extras } from './render/extras';
 import { buildModel } from './render/models';
 import { thumb } from './render/thumbs';
 import { Hud, BadgeIn, fmt } from './ui/hud';
@@ -33,7 +34,7 @@ const sun = new THREE.DirectionalLight(0xfff2e0, 3.1); sun.castShadow = true; su
 const cam = new THREE.PerspectiveCamera(45, 1, 0.3, 400);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 58 : 45; cam.updateProjectionMatrix(); fx.setScale(h * renderer.getPixelRatio()); }
 // ---------------- game objects
-const fx = new Fx(); scene.add(fx.group); const player = new PlayerView(); scene.add(player.group);
+const fx = new Fx(); scene.add(fx.group); const extras = new Extras(); scene.add(extras.group); const player = new PlayerView(); scene.add(player.group);
 const audio = new Audio(); const hud = new Hud();
 let save: Save = loadSave(Platform.load(KEY)); let world!: World; let terrain: Terrain | null = null; let frozen: FrozenLayer | null = null; let views: View[] = [];
 let hearth: THREE.Group | null = null; let daily = false; const today = () => new Date().toISOString().slice(0, 10); let run: Run | null = null; let state: 'play' | 'ending' | 'spring' | 'menu' = 'menu'; let armed = false; let t = 0; let stateT = 0; let lastAd = 0; let timeScale = 1; let manual = false; let autopilot = false; let shotCam: { x: number; z: number; dist: number; pitch: number } | null = null; let growT = 0; const nope = new Map<number, number>();
@@ -47,12 +48,12 @@ function loadIsland(i: number) {
   else { if (is.mask) world.decode(is.mask); for (const k of is.thawed) if (world.objs[k]) { world.objs[k].thawed = true; world.objs[k].thaw = 1; } world.objs[0].thaw = Math.min(0.99, is.heart || 0); }
   terrain = new Terrain(world); scene.add(terrain.group); if (hearth) scene.remove(hearth); hearth = buildModel('hearth', def.pal.flowers); hearth.position.set(world.hearth.x, world.heightAt(world.hearth.x, world.hearth.z), world.hearth.z); scene.add(hearth);
   // the hearth's patch of ground is always clear
-  world.melt(world.hearth.x, world.hearth.z, 2.6, 1); world.melt(world.hearth.x, world.hearth.z, 2.6, 1); frozen = new FrozenLayer(world); scene.add(frozen.group); views = frozen.views;
+  world.melt(world.hearth.x, world.hearth.z, 2.6, 1); world.melt(world.hearth.x, world.hearth.z, 2.6, 1); frozen = new FrozenLayer(world); scene.add(frozen.group); views = frozen.views; if (!daily) frozen.gatherAtHearth();
   const p = world.hearth; camPos.set(p.x, 0, p.z); player.update(0, p.x, world.heightAt(p.x, p.z) + SNOW_H, p.z, world.heightAt(p.x, p.z), 1, 0, 0, 1, 1, false);
 }
 function startRun() {
   Scr.hide(); hud.show(true); hud.resetHeat(); run = new Run(world, save, save.runs + 1); armed = false; moved = 0; state = 'play'; stateT = 0;
-  fx.setSparks(run.sparks); fx.setBlizzards(run.blizzards.length); hud.hint(save.runs < 3, lastTouch); hud.setWarmth(save.warmth, 0);
+  fx.setSparks(run.sparks); fx.setBlizzards(run.blizzards.length); extras.setRun(run, world); hud.hint(save.runs < 3, lastTouch); hud.setWarmth(save.warmth, 0);
   player.setLook(save.look); const fh = Math.round(world.friendHeat()); if (fh > 0) setTimeout(() => { if (!run) return; const [sx, sy] = screen(run.x, world.heightAt(run.x, run.z) + 2.2, run.z); hud.pop(sx, sy, IC.heart + ' +' + fmt(fh) + ' ' + IC.flame, 'big'); }, 500);
 }
 // ---------------- input: pointer (mouse or touch) steers towards the point under it; keys by physical position
@@ -90,19 +91,27 @@ function onEvent(e: Ev) {
   else if (e.k === 'spark') { fx.twinkle(e.x, world.heightAt(e.x, e.z) + 1, e.z, 1, 0.85, 0.4, 16, 1.2); audio.spark(); const [sx, sy] = screen(e.x, world.heightAt(e.x, e.z) + 1.5, e.z); hud.pop(sx, sy, '+3 ' + IC.sun, 'blue'); }
   else if (e.k === 'level') { if (t - growT > 0.5) { growT = t; audio.grow(); } }
   else if (e.k === 'spring') { state = 'spring'; stateT = 0; Platform.gameplayStop(); Platform.happytime(); audio.spring(); hud.hint(false, false); }
+  else if (e.k === 'wisp') { const y = world.heightAt(e.w.x, e.w.z) + 1; fx.shatter(e.w.x, y - 0.5, e.w.z, 1.2, 1.2); fx.twinkle(e.w.x, y, e.w.z, 0.7, 0.9, 1, 20, 1.5); audio.wisp(); const [sx, sy] = screen(e.w.x, y + 1, e.w.z); hud.pop(sx, sy, '+' + fmt(e.gain) + ' ' + IC.warmth, 'big'); }
+  else if (e.k === 'chill') { audio.chill(); hud.frost(); fx.twinkle(run!.x, world.heightAt(run!.x, run!.z) + 1, run!.z, 0.7, 0.9, 1, 14, 1.6); }
+  else if (e.k === 'nova') { audio.nova(); fx.burst(run!.x, world.heightAt(run!.x, run!.z) + 1, run!.z, [0xffe070, 0xffb02e, 0xffffff], 70, 9); const [sx, sy] = screen(run!.x, world.heightAt(run!.x, run!.z) + 3, run!.z); hud.pop(sx, sy, IC.sun + IC.sun + IC.sun, 'big'); }
+  else if (e.k === 'pick') { audio.pick(); fx.twinkle(e.p.x, world.heightAt(e.p.x, e.p.z) + 1.4, e.p.z, 1, 1, 0.8, 18, 1.4); }
+  else if (e.k === 'burst') { audio.boom(); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; fx.steam(e.x + Math.cos(a) * e.r * 0.8, world.heightAt(e.x, e.z) + 0.3, e.z + Math.sin(a) * e.r * 0.8); } fx.burst(e.x, world.heightAt(e.x, e.z) + 1, e.z, world.def.pal.flowers, 30, 6); }
+  else if (e.k === 'goal') { audio.goal(); const [sx, sy] = screen(run!.x, world.heightAt(run!.x, run!.z) + 2.6, run!.z); hud.pop(sx, sy, IC.star.repeat(e.stars), 'big'); }
+  else if (e.k === 'twist') { fx.burst(e.o.x, e.o.y + 1.5, e.o.z, [0xffd25a, 0xffffff, ...world.def.pal.flowers], 40, 7); }
   else if (e.k === 'end') { state = 'ending'; stateT = 0; Platform.gameplayStop(); audio.end(); hud.hint(false, false); }
 }
 // ---------------- between runs
-function commit(r: Run) { const def = world.def; if (daily) { const gain = r.total(); save.warmth += gain; save.total += gain; save.runs++; const newIds = Object.keys(r.found).filter((id) => !save.book.includes(id)); save.book.push(...newIds); const pc = Math.round(world.thawed() * 100); if (save.daily.day !== today()) save.daily = { day: today(), best: 0 }; save.daily.best = Math.max(save.daily.best, pc); persist(); return { gain, newIds }; }
+function commit(r: Run) { const def = world.def; const chest = r.chest(); if (chest) { save.warmth += chest; save.chests++; } for (const g of r.gold) if (!save.gold.includes(g)) save.gold.push(g);
+  if (daily) { const gain = r.total(); save.warmth += gain; save.total += gain; save.runs++; const newIds = Object.keys(r.found).filter((id) => !save.book.includes(id)); save.book.push(...newIds); const pc = Math.round(world.thawed() * 100); if (save.daily.day !== today()) save.daily = { day: today(), best: 0 }; save.daily.best = Math.max(save.daily.best, pc); persist(); return { gain, newIds }; }
   const is = islandSave(save, def.id); const gain = r.total(); save.warmth += gain; save.total += gain; save.runs++; is.runs++;
   is.thawed = world.objs.filter((o) => o.thawed).map((o) => o.i); is.heart = world.objs[0].thaw; const newIds = Object.keys(r.found).filter((id) => !save.book.includes(id)); save.book.push(...newIds);
   if (r.spring) { is.done = true; delete is.mask; save.unlocked = Math.max(save.unlocked, Math.min(ISLANDS.length - 1, save.cur + 1)); if (!save.book.includes(def.heart)) save.book.push(def.heart); } else is.mask = world.encode();
   persist(); return { gain, newIds }; }
 function showResults(r: Run) { const thawFrom = r.thawStart; const { gain, newIds } = commit(r); hud.setWarmth(save.warmth, 0); hud.show(true); (document.getElementById('hudbtns') as HTMLElement).style.display = '';
-  Scr.results({ gain, found: r.found, newIds, thawFrom, thawTo: world.thawed(), island: world.def.name, ad: Platform.adsAvailable, heat: r.heat }, ctx, {
+  Scr.results({ gain, found: r.found, newIds, thawFrom, thawTo: world.thawed(), island: world.def.name, ad: Platform.adsAvailable, heat: r.heat, stars: r.stars, goals: r.goals.length, chest: r.chest(), gold: r.gold }, ctx, {
     play: () => playAgain(), book: () => Scr.book(ctx, () => showResultsAgain(r, gain, newIds, thawFrom)), islands: () => openIslands(() => showResultsAgain(r, gain, newIds, thawFrom)), looks: () => Scr.looks(ctx, () => showResultsAgain(r, gain, newIds, thawFrom), (i) => { save.look = i; player.setLook(i); persist(); }),
     double: async () => { const ok = await Platform.rewarded(() => audio.setMuted(true)); audio.setMuted(save.muted || Platform.muted()); if (ok) { save.warmth += gain; save.total += gain; persist(); } return ok; } }); }
-function showResultsAgain(r: Run, gain: number, newIds: string[], thawFrom: number) { Scr.results({ gain, found: r.found, newIds, thawFrom, thawTo: world.thawed(), island: world.def.name, ad: false, heat: r.heat }, ctx, {
+function showResultsAgain(r: Run, gain: number, newIds: string[], thawFrom: number) { Scr.results({ gain, found: r.found, newIds, thawFrom, thawTo: world.thawed(), island: world.def.name, ad: false, heat: r.heat, stars: r.stars, goals: r.goals.length, chest: r.chest(), gold: r.gold }, ctx, {
   play: () => playAgain(), book: () => Scr.book(ctx, () => showResultsAgain(r, gain, newIds, thawFrom)), islands: () => openIslands(() => showResultsAgain(r, gain, newIds, thawFrom)), looks: () => Scr.looks(ctx, () => showResultsAgain(r, gain, newIds, thawFrom), (i) => { save.look = i; player.setLook(i); persist(); }), double: async () => false }); }
 function openIslands(back: () => void) { Scr.islands(ctx, (i) => { const is = save.isl[ISLANDS[i].id]; if (!is) return 0; if (is.done) return 1; if (i === save.cur && !daily) return world.thawed(); return is.mask ? quickThaw(is.mask) : 0; }, back, (i) => { if (i < 0 || daily || i !== save.cur) loadIsland(i); persist(); startRun(); }, save.daily.day === today() ? save.daily.best : -1); }
 function quickThaw(mask: string) { const w = new World(ISLANDS[save.cur]); w.decode(mask); return w.thawed(); }
@@ -140,12 +149,14 @@ function update(dt: number) {
   const py = world.heightAt(px, pz); const snowY = py + world.depthAt(px, pz) * SNOW_H;
   updateCam(dt, px, pz, rad, state === 'spring' ? Math.min(30, stateT * 10) : state === 'menu' ? 2 : 0);
   terrain!.update(t, thaw); frozen!.update(dt, t, px, pz, r ? r.heat : 0);
-  player.group.visible = !!r; if (r) player.update(t, px, snowY * 0.5 + py * 0.5, pz, py, rad, vx, vz, armed ? r.fuel : r.fuelMax, r.fuelMax, r.inBlizzard || state === 'ending');
+  player.group.visible = !!r; if (r) player.update(t, px, snowY * 0.5 + py * 0.5, pz, py, rad, vx, vz, armed ? r.fuel : r.fuelMax, r.fuelMax, r.inBlizzard || state === 'ending' || r.chillT > 0, r.nova, r.novaT);
   fx.update(dt, t, cam.position, camPos, Math.max(0, 1 - thaw * 1.4), r ? r.blizzards : [], (x, z) => world.heightAt(x, z));
   // the sky warms as the island thaws
   const w = Math.min(1, thaw * 1.15); sky.copy(WINTER).lerp(tmp.set(world.def.pal.sky), w); (scene.background as THREE.Color).copy(sky); (scene.fog as THREE.Fog).color.copy(sky);
   hemi.color.set(0xcfe0ff).lerp(tmp.set(0xfff6e0), w); hemi.groundColor.set(0x6a7a90).lerp(tmp.set(world.def.pal.grass).multiplyScalar(0.6), w); sun.color.set(0xfff2e0).lerp(tmp.set(0xffe8c8), w); sun.intensity = 3.0 + w * 0.4;
   // interface
+  extras.update(t, r, world); if (r && state === 'play') hud.setGoals(r.goals, tn);
+  if (Math.random() < 0.3) { const o = world.objs[Math.floor(Math.random() * world.objs.length)]; if (o.gold && !o.thawed && Math.hypot(o.x - px, o.z - pz) < 30) fx.twinkle(o.x, o.y + views[o.i].h * Math.random(), o.z, 1, 0.85, 0.3, 2, o.type.size); }
   hud.tick(dt); hud.setThaw(thaw, world.def.name);
   if (r && state === 'play') { const [hx, hy] = screen(px, snowY + 0.9 + rad * 0.45, pz); hud.setHeat(hx, hy, r.heat); badges(r); } else { hud.setBadges([]); hud.setEdge(false); }
   audio.beds(r && state === 'play' && armed ? Math.min(1, r.melting / 30) : 0, 1 - thaw, !!(r && r.inBlizzard)); audio.music(state === 'spring' ? 1 : thaw);
@@ -153,7 +164,8 @@ function update(dt: number) {
 function badges(r: Run) { const list: (BadgeIn & { d: number })[] = []; const range = 7 + r.radius() * 2.5;
   for (const o of world.objs) { if (o.thawed) continue; const d = Math.hypot(o.x - r.x, o.z - r.z); const heart = o.i === 0; if (!heart && d > range) continue; const v = views[o.i]; const [sx, sy, on] = screen(o.x, o.y + v.h + 0.35, o.z);
     if (!on) { if (heart) edge(sx, sy, r.heat >= o.req * 0.5); continue; } if (heart) hud.setEdge(false);
-    list.push({ x: sx, y: sy, req: o.req, ok: r.heat >= (heart ? o.req * 0.5 : o.req), heart, thaw: o.thaw, nope: t - (nope.get(o.i) || -9) < 0.4, part: heart && r.heat < o.req, d }); }
+    list.push({ x: sx, y: sy, req: o.req, ok: r.heat >= (heart ? o.req * 0.5 : o.req) || (r.novaT > 0 && !heart && o.req <= r.heat * 1.25), heart, thaw: o.thaw, nope: t - (nope.get(o.i) || -9) < 0.4, part: heart && r.heat < o.req, d, gold: o.gold }); }
+  for (const w of r.wisps) { if (!w.alive) continue; const d = Math.hypot(w.x - r.x, w.z - r.z); if (d > range + 4) continue; const [sx, sy, on] = screen(w.x, world.heightAt(w.x, w.z) + 2.3, w.z); if (on) list.push({ x: sx, y: sy, req: w.heat, ok: r.heat >= w.heat, heart: false, thaw: 0, nope: false, part: false, d: d - 3, wisp: true }); }
   list.sort((a, b) => a.d - b.d); hud.setBadges(list.slice(0, 12)); if (world.objs[0].thawed) hud.setEdge(false); }
 function edge(sx: number, sy: number, ok: boolean) { const cx = innerWidth / 2, cy = innerHeight / 2; let dx = sx - cx, dy = sy - cy; if (v3.z > 1) { dx = -dx; dy = -dy; } const a = Math.atan2(dy, dx); const m = 44, mt = 96; const kx = (cx - m) / Math.abs(Math.cos(a) || 1e-6), ky = ((Math.sin(a) < 0 ? cy - mt : cy - m)) / Math.abs(Math.sin(a) || 1e-6); const k = Math.min(kx, ky); hud.setEdge(true, cx + Math.cos(a) * k, cy + Math.sin(a) * k, a, ok); }
 // ---------------- boot

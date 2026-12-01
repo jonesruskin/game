@@ -11,11 +11,12 @@ export function hide() { el().classList.add('hidden'); el().innerHTML = ''; }
 function open(html: string) { const s = el(); s.innerHTML = html; s.classList.remove('hidden'); return s; }
 export interface Ctx { save: Save; thumb: (id: string) => string; islandThumb: (i: number) => string; tap: () => void; buySound: () => void; deny: () => void; persist: () => void }
 const UPIC: Record<UpKey, string> = { heat: IC.flame, sun: IC.sun, glow: IC.glow, luck: IC.luck };
-export interface ResultsIn { gain: number; found: Record<string, number>; newIds: string[]; thawFrom: number; thawTo: number; island: string; ad: boolean; heat: number }
+export interface ResultsIn { gain: number; found: Record<string, number>; newIds: string[]; thawFrom: number; thawTo: number; island: string; ad: boolean; heat: number; stars: number; goals: number; chest: number; gold: string[] }
 export function results(r: ResultsIn, c: Ctx, on: { play: () => void; book: () => void; islands: () => void; looks: () => void; double: () => Promise<boolean> }) {
   const items = Object.entries(r.found).sort((a, b) => TYPE[b[0]].req - TYPE[a[0]].req);
   const s = open(`<div class="card"><div class="big">${IC.warmth}<span id="gainN">+0</span></div>
-    <div class="found">${items.slice(0, 14).map(([id, n], i) => `<div class="it${r.newIds.includes(id) ? ' new' : ''}" style="animation-delay:${0.05 * i}s"><img src="${c.thumb(id)}" alt=""><b>${n}</b></div>`).join('') || `<div class="sub">${IC.snow}</div>`}</div>
+    <div class="found">${items.slice(0, 14).map(([id, n], i) => `<div class="it${r.newIds.includes(id) ? ' new' : ''}${r.gold.includes(id) ? ' gold' : ''}" style="animation-delay:${0.05 * i}s"><img src="${c.thumb(id)}" alt=""><b>${n}</b></div>`).join('') || `<div class="sub">${IC.snow}</div>`}</div>
+    ${r.goals ? `<div class="stars">${[0, 1, 2].map((i) => `<span class="${i < r.stars ? '' : 'off'}">${IC.star}</span>`).join('')}</div>` : ''}${r.chest ? `<div class="chest">${IC.chest}+${fmt(r.chest)} ${IC.warmth}</div>` : ''}
     <div class="prog">${IC.snow}<div class="bar"><s style="width:${r.thawFrom * 100}%"></s><i style="width:${r.thawFrom * 100}%"></i><b>${Math.floor(r.thawTo * 100)}%</b></div>${IC.flower}</div>
     <div class="ups"></div>
     <div class="row"><button class="btn ico" id="bk" aria-label="Critter book" title="Critter book">${IC.book}</button><button class="btn go" id="go" aria-label="Play" title="Play">${IC.play}</button><button class="btn ico" id="isles" aria-label="Islands" title="Islands">${IC.map}</button><button class="btn ico" id="lk" aria-label="Looks" title="Looks">${IC.look}</button></div>
@@ -41,7 +42,7 @@ export function spring(c: Ctx, island: number, heartId: string, bonus: number, l
 export function book(c: Ctx, back: () => void) {
   const ids: string[] = []; for (let i = 0; i <= Math.min(c.save.unlocked, ISLANDS.length - 1); i++) { const d = ISLANDS[i]; for (const [id] of d.objects) if (!ids.includes(id)) ids.push(id); if (!ids.includes(d.heart)) ids.push(d.heart); }
   ids.sort((a, b) => TYPE[a].req - TYPE[b].req); const got = ids.filter((id) => c.save.book.includes(id)).length;
-  const s = open(`<div class="card"><button class="rbtn x" id="x">${IC.close}</button><h2>${IC.book} ${got} / ${ids.length}</h2><div class="grid">${ids.map((id) => { const on = c.save.book.includes(id); return `<div class="cell${on ? '' : ' off'}"><img src="${c.thumb(id)}" alt="">${on ? TYPE[id].name : '?'}</div>`; }).join('')}</div></div>`);
+  const s = open(`<div class="card"><button class="rbtn x" id="x">${IC.close}</button><h2>${IC.book} ${got} / ${ids.length} &nbsp; ${IC.star} ${ids.filter((id) => c.save.gold.includes(id)).length}</h2><div class="grid">${ids.map((id) => { const on = c.save.book.includes(id); return `<div class="cell${on ? '' : ' off'}${c.save.gold.includes(id) ? ' gold' : ''}"><img src="${c.thumb(id)}" alt="">${on ? TYPE[id].name : '?'}</div>`; }).join('')}</div></div>`);
   s.querySelector('#x')!.addEventListener('click', () => { c.tap(); back(); });
 }
 export function islands(c: Ctx, thawOf: (i: number) => number, back: () => void, pick: (i: number) => void, dailyBest = -1) {

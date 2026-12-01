@@ -41,6 +41,12 @@ export class Audio {
   end() { if (!this.ctx || this.muted) return; const t = this.ctx.currentTime; [12, 7, 4, 0].forEach((s, i) => this.tone(N(67 + s), t + i * 0.09, 0.5, 'sine', 0.07, this.out, 0.5)); }
   spring() { if (!this.ctx || this.muted) return; const t = this.ctx.currentTime; const seq = [0, 4, 7, 12, 16, 19, 24]; seq.forEach((s, i) => this.tone(N(60 + s), t + i * 0.09, 1.4, 'triangle', 0.09, this.out, 0.6));
     [60, 64, 67, 72].forEach((m) => this.tone(N(m), t + 0.7, 2.6, 'sine', 0.07, this.out, 0.7, 0.3)); this.burst(t + 0.6, 1.6, 0.06, 7000); }
+  wisp() { if (!this.ctx || this.muted) return; const t = this.ctx.currentTime; [24, 19, 16, 12, 7].forEach((st, i) => this.tone(N(72 + st), t + i * 0.035, 0.4, 'sine', 0.06, this.out, 0.6)); this.burst(t, 0.3, 0.2, 5000); }
+  chill() { if (!this.ctx || this.muted) return; const t = this.ctx.currentTime; this.burst(t, 0.5, 0.25, 1800, 'bandpass', 2); this.tone(900, t, 0.5, 'sine', 0.05, this.out, 0.5, 0.01, 0.5); }
+  nova() { if (!this.ctx || this.muted) return; const t = this.ctx.currentTime; this.tone(N(48), t, 1.6, 'sawtooth', 0.05, this.out, 0.4, 0.4, 2); [60, 64, 67, 72, 76].forEach((m, i) => this.tone(N(m), t + 0.3 + i * 0.06, 1.2, 'triangle', 0.07, this.out, 0.6)); this.burst(t + 0.3, 1.2, 0.08, 6000); }
+  pick() { if (!this.ctx || this.muted) return; const t = this.ctx.currentTime; [0, 5, 9, 14].forEach((st, i) => this.tone(N(79 + st), t + i * 0.05, 0.3, 'square', 0.035, this.out, 0.4)); }
+  goal() { if (!this.ctx || this.muted) return; const t = this.ctx.currentTime; [0, 4, 7, 12].forEach((st, i) => this.tone(N(76 + st), t + i * 0.07, 0.45, 'triangle', 0.09, this.out, 0.5)); }
+  boom() { if (!this.ctx || this.muted) return; const t = this.ctx.currentTime; this.burst(t, 0.6, 0.3, 900, 'lowpass'); this.tone(N(43), t, 0.6, 'sine', 0.15, this.out, 0.3, 0.005, 0.5); }
   /** advance the generative score; warmth 0 (deep winter) .. 1 (Spring) */
   music(warmth: number) { if (!this.ctx || !this.on) return; this.warm += (warmth - this.warm) * 0.02; const c = this.ctx, spb = 60 / 84 / 2; // eighth notes at 84 bpm
     while (this.t0 < c.currentTime + 0.25) { const t = this.t0, st = this.step, bar = Math.floor(st / 8), ch = CHORDS[bar % 4], w = this.warm;

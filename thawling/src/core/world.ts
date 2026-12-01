@@ -4,14 +4,14 @@ import { IslandDef, ISLANDS } from './islands';
 import { TYPE, ObjType } from './catalog';
 import { rng, fbm, smooth, clamp } from './rng';
 export const N = 256; // snow mask resolution (cells per side)
-export interface Frozen { i: number; type: ObjType; req: number; x: number; z: number; y: number; rot: number; thawed: boolean; thaw: number }
+export interface Frozen { i: number; type: ObjType; req: number; x: number; z: number; y: number; rot: number; thawed: boolean; thaw: number; gold: boolean }
 export class World {
   def: IslandDef; S: number; half: number; cell: number; R: number;
   heights: Float32Array; // (N+1)² vertex heights
   land: Uint8Array;      // N² cells: 1 = land
   mask: Uint8Array;      // N² cells: snow depth 0..255
   mult = 1; landCount = 0; snowSum = 0; dirty = true;
-  objs: Frozen[] = []; hearth = { x: 0, z: 0 };
+  objs: Frozen[] = []; hearth = { x: 0, z: 0 }; mirrors: { x: number; z: number; r: number }[] = [];
   constructor(def: IslandDef) {
     this.def = def; this.S = def.size * 1.5; this.half = this.S / 2; this.cell = this.S / N; this.R = def.size / 2;
     const s = def.seed; const R = this.R;
@@ -39,7 +39,7 @@ export class World {
       if (Math.hypot(x - this.hearth.x, z - this.hearth.z) < 2.2 + size) return false;
       for (const o of out) if (Math.hypot(o.x - x, o.z - z) < o.type.size + size + 0.5) return false; return true; };
     const mult = this.mult = def.mult ?? 1 + Math.max(0, ISLANDS.indexOf(def)) * 0.55; // later islands are colder: everything needs more heat
-    const add = (t: ObjType, x: number, z: number) => out.push({ i: out.length, type: t, req: Math.max(1, Math.round(t.req * mult)), x, z, y: this.heightAt(x, z), rot: r() * Math.PI * 2, thawed: false, thaw: 0 });
+    const add = (t: ObjType, x: number, z: number) => out.push({ i: out.length, type: t, req: Math.max(1, Math.round(t.req * mult)), x, z, y: this.heightAt(x, z), rot: r() * Math.PI * 2, thawed: false, thaw: 0, gold: false });
     add(TYPE[def.heart], 0, -R * 0.08);
     // a few tiny things right in front of the hearth, so the first thaw happens in seconds
     const list = def.objects.map(([id, n]) => ({ t: TYPE[id], n })); list.sort((a, b) => a.t.req - b.t.req);
@@ -56,12 +56,17 @@ export class World {
       if (best) add(t, best[0], best[1]);
     }
     starters.forEach((o, k) => { o.req = k < 3 ? 1 : Math.min(o.req, 2); });
-    // the heart needs a fifth more heat than the biggest thing on its island
-    let mx = 0; for (let k = 1; k < out.length; k++) mx = Math.max(mx, out[k].req); out[0].req = Math.max(out[0].type.req, Math.round(mx * 1.2 / 10) * 10);
+    // island twists placed on the map
+    if (def.twist === 'icebergs') for (let k = 0; k < 5; k++) { const a = -Math.PI * 0.9 + k * 0.45 + r() * 0.2; let d = R * 0.8; while (landness(Math.cos(a) * d, Math.sin(a) * d) > -0.03 && d < R * 1.4) d += 0.5; const x = Math.cos(a) * (d + 1.5), z = Math.sin(a) * (d + 1.5); out.push({ i: out.length, type: TYPE.iceberg, req: Math.round(TYPE.iceberg.req * mult), x, z, y: 0.05, rot: r() * 6.28, thawed: false, thaw: 0, gold: false }); }
+    if (def.twist === 'mirrors') for (let k = 0; k < 3; k++) { const a = k * 2.1 + r(), d = R * (0.35 + r() * 0.3); this.mirrors.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, r: 4.5 }); }
+    // about one in twelve things is golden: five times the warmth, its own place in the book
+    for (let k = 1 + starters.length; k < out.length; k++) out[k].gold = r() < 1 / 12;
+    // the heart needs two fifths more heat than the biggest thing on its island
+    let mx = 0; for (let k = 1; k < out.length; k++) mx = Math.max(mx, out[k].req); out[0].req = Math.max(out[0].type.req, Math.round(mx * 1.4 / 10) * 10);
     this.objs = out;
   }
-  /** every thing freed on this island warms each later run: freeing them all gives 75% of the heart's heat */
-  friendHeat() { let sum = 0, got = 0; for (let k = 1; k < this.objs.length; k++) { sum += this.objs[k].req; if (this.objs[k].thawed) got += this.objs[k].req; } return sum ? this.objs[0].req * 0.75 * got / sum : 0; }
+  /** every thing freed on this island warms each later run: freeing them all gives 60% of the heart's heat */
+  friendHeat() { let sum = 0, got = 0; for (let k = 1; k < this.objs.length; k++) { sum += this.objs[k].req; if (this.objs[k].thawed) got += this.objs[k].req; } return sum ? this.objs[0].req * 0.6 * got / sum : 0; }
   heightAt(x: number, z: number) { const fx = clamp((x + this.half) / this.cell, 0, N - 0.001), fz = clamp((z + this.half) / this.cell, 0, N - 0.001);
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, W = N + 1, h = this.heights;
     return (h[j * W + i] * (1 - u) + h[j * W + i + 1] * u) * (1 - v) + (h[(j + 1) * W + i] * (1 - u) + h[(j + 1) * W + i + 1] * u) * v; }
@@ -77,6 +82,10 @@ export class World {
       const f = 1 - smooth(0.62, 1, Math.sqrt(d2) / r); const dec = Math.min(m[k], Math.ceil(amount * f * 255)); if (dec <= 0) continue; m[k] -= dec; melted += dec; } }
     if (melted) { this.snowSum -= melted; this.dirty = true; } return (melted / 255) * c * c;
   }
+  /** a Frost Wisp's touch: snow creeps back over a disc (land only); returns the area re-frozen */
+  refreeze(x: number, z: number, r: number, amount: number) { const c = this.cell, i0 = Math.max(0, Math.floor((x - r + this.half) / c)), i1 = Math.min(N - 1, Math.floor((x + r + this.half) / c)), j0 = Math.max(0, Math.floor((z - r + this.half) / c)), j1 = Math.min(N - 1, Math.floor((z + r + this.half) / c));
+    let added = 0; const m = this.mask, r2 = r * r; for (let j = j0; j <= j1; j++) { const cz = -this.half + (j + 0.5) * c - z; for (let i = i0; i <= i1; i++) { const k = j * N + i; if (!this.land[k] || m[k] >= 255) continue; const cx = -this.half + (i + 0.5) * c - x; if (cx * cx + cz * cz > r2) continue; const inc = Math.min(255 - m[k], Math.ceil(amount * 255)); m[k] += inc; added += inc; } }
+    if (added) { this.snowSum += added; this.dirty = true; } return (added / 255) * c * c; }
   /** melt everything (Spring) */
   meltAll() { this.mask.fill(0); this.snowSum = 0; this.dirty = true; }
   // ---- persistence: snow quantised to 4 levels, 2 bits per cell

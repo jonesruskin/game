@@ -10,7 +10,7 @@ export const LOOKS: { core: number; flame: number; glow: string; name: string }[
 ];
 export class PlayerView {
   group = new THREE.Group(); body = new THREE.Group(); light: THREE.PointLight; disc: THREE.Mesh; fuel: THREE.Mesh; private fuelGeo: THREE.RingGeometry | null = null; private flames: THREE.Mesh[] = [];
-  private glow: THREE.Sprite; private core: THREE.Mesh; private discMat: THREE.MeshBasicMaterial; private fuelMat: THREE.MeshBasicMaterial; private eyes: THREE.Group; private lastFuel = -1;
+  private glow: THREE.Sprite; private core: THREE.Mesh; private discMat: THREE.MeshBasicMaterial; private fuelMat: THREE.MeshBasicMaterial; private eyes: THREE.Group; private lastFuel = -1; private novaRing: THREE.Mesh; private novaMat: THREE.MeshBasicMaterial; private lastNova = -1; private novaGeo: THREE.RingGeometry | null = null;
   constructor() {
     this.core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 3), new THREE.MeshStandardMaterial({ color: 0xffd25a, emissive: 0xffb02e, emissiveIntensity: 1.6, roughness: 0.4 })); this.core.castShadow = true; this.body.add(this.core);
     for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xff8a2e, transparent: true, opacity: 0.9 })); const a = (i / 5) * Math.PI * 2; f.position.set(Math.cos(a) * 0.18, 0.42, Math.sin(a) * 0.18); f.userData.a = a; this.flames.push(f); this.body.add(f); }
@@ -22,10 +22,11 @@ export class PlayerView {
     this.group.add(this.body);
     this.discMat = new THREE.MeshBasicMaterial({ map: discTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 });
     this.disc = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.discMat); this.disc.rotation.x = -Math.PI / 2; this.disc.renderOrder = 3; this.group.add(this.disc);
+    this.novaMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }); this.novaRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.06, 64), this.novaMat); this.novaRing.rotation.x = -Math.PI / 2; this.novaRing.renderOrder = 4; this.group.add(this.novaRing);
     this.fuelMat = new THREE.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }); this.fuel = new THREE.Mesh(new THREE.RingGeometry(1, 1.1, 64), this.fuelMat); this.fuel.rotation.x = -Math.PI / 2; this.fuel.renderOrder = 4; this.group.add(this.fuel);
   }
   setLook(i: number) { const l = LOOKS[i] || LOOKS[0]; const m = this.core.material as THREE.MeshStandardMaterial; m.color.set(l.core); m.emissive.set(l.flame).lerp(new THREE.Color(l.core), 0.5); for (const f of this.flames) (f.material as THREE.MeshBasicMaterial).color.set(l.flame); (this.glow.material as THREE.SpriteMaterial).map = glowTex('rgba(255,250,230,1)', l.glow); this.light.color.set(l.flame).lerp(new THREE.Color(0xffffff), 0.3); }
-  update(t: number, x: number, y: number, z: number, groundY: number, r: number, vx: number, vz: number, fuel: number, fuelMax: number, chill: boolean) {
+  update(t: number, x: number, y: number, z: number, groundY: number, r: number, vx: number, vz: number, fuel: number, fuelMax: number, chill: boolean, nova = 0, novaT = 0) {
     const s = 0.75 + r * 0.32; this.body.position.set(x, y + 0.5 * s + Math.sin(t * 3) * 0.08 * s, z); this.body.scale.setScalar(s);
     const sp = Math.hypot(vx, vz); if (sp > 0.3) { const a = Math.atan2(vx, vz); let d = a - this.body.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); this.body.rotation.y += d * 0.15; }
     this.body.rotation.x = Math.min(0.35, sp * 0.02); this.core.scale.set(1 + Math.sin(t * 7) * 0.03, 1 - Math.sin(t * 7) * 0.03, 1);
@@ -36,6 +37,10 @@ export class PlayerView {
     this.disc.position.set(x, groundY + 0.05, z); this.disc.scale.setScalar(r * 1.18); this.discMat.opacity = 0.42 + Math.sin(t * 4) * 0.06;
     // the sun-fuel ring: drains clockwise, turns red when low
     const f = Math.max(0, fuel / fuelMax); const q = Math.round(f * 200) / 200; if (q !== this.lastFuel) { this.lastFuel = q; this.fuelGeo?.dispose(); this.fuelGeo = new THREE.RingGeometry(1, 1.09, 72, 1, Math.PI / 2, Math.max(0.001, Math.PI * 2 * q)); this.fuel.geometry = this.fuelGeo; }
+    // the Supernova: an inner gold ring fills with combos; while it burns, the whole Thawling glows gold
+    const nq = novaT > 0 ? 1 : Math.round(nova * 100) / 100; if (nq !== this.lastNova) { this.lastNova = nq; this.novaGeo?.dispose(); this.novaGeo = new THREE.RingGeometry(1, 1.07, 72, 1, Math.PI / 2, Math.max(0.001, Math.PI * 2 * nq)); this.novaRing.geometry = this.novaGeo; }
+    this.novaRing.position.set(x, groundY + 0.14, z); this.novaRing.scale.setScalar(r * 1.18 + 0.05); this.novaMat.opacity = novaT > 0 ? 0.6 + Math.sin(t * 20) * 0.4 : nova > 0 ? 0.85 : 0;
+    this.glow.scale.setScalar(novaT > 0 ? 5 + Math.sin(t * 12) * 0.5 : 3.2); (this.glow.material as THREE.SpriteMaterial).color.set(novaT > 0 ? 0xffe070 : chill ? 0x9ad8ff : 0xffffff);
     this.fuel.position.set(x, groundY + 0.12, z); this.fuel.scale.setScalar(r * 1.18 + 0.25); this.fuelMat.color.set(f < 0.25 ? (Math.sin(t * 14) > 0 ? 0xff4a2e : 0xffd25a) : 0xffd25a);
   }
 }
